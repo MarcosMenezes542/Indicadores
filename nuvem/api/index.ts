@@ -160,6 +160,7 @@ function completeItem(it: Item, hoje: string) {
   it.mesFaturamento = mesFaturamento(it.dataReal || "");
   return it;
 }
+const ORC_EXECUTADO = "Executado";
 function novoChamado(): Item { const o: Item = {}; for (const c of COLUMNS) o[c.key] = null; return o; }
 const testNumeroPortal = (n: string) => /^\d+$/.test(n);
 const getProp = (b: any, k: string) => (b && typeof b === "object" ? b[k] : undefined);
@@ -201,6 +202,8 @@ function buildItem(b: any, existing: Item | null, data: Dados, usuarioAtual: str
   item.chamadoFornecedor = clean(getProp(b, "chamadoFornecedor"), 60);
   item.osFornecedor = clean(getProp(b, "osFornecedor"), 60);
   item.statusOrcamento = clean(getProp(b, "statusOrcamento"), 80);
+  // chamado concluído (data real de conclusão preenchida): o status do orçamento passa a ser "Executado" automaticamente
+  if (item.dataReal) item.statusOrcamento = ORC_EXECUTADO;
   item.pendencia = clean(getProp(b, "pendencia"), 200);
   item.observacao = clean(getProp(b, "observacao"));
   item.responsavel = clean(getProp(b, "responsavel"), 120);
