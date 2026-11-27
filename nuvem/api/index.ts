@@ -161,6 +161,9 @@ function completeItem(it: Item, hoje: string) {
   return it;
 }
 const ORC_EXECUTADO = "Executado";
+// unidades padronizadas: sem acento, em maiúsculas e sem espaços repetidos (evita "SÃO JOSÉ" e "SAO JOSE" como unidades diferentes)
+const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const padUnidade = (s: unknown) => semAcento(str(s)).replace(/\s+/g, " ").trim().toUpperCase();
 function novoChamado(): Item { const o: Item = {}; for (const c of COLUMNS) o[c.key] = null; return o; }
 const testNumeroPortal = (n: string) => /^\d+$/.test(n);
 const getProp = (b: any, k: string) => (b && typeof b === "object" ? b[k] : undefined);
@@ -170,7 +173,7 @@ function buildItem(b: any, existing: Item | null, data: Dados, usuarioAtual: str
   const item = novoChamado();
   item.numero = clean(getProp(b, "numero"), 40);
   if (item.numero.toLowerCase() === "patrimonial") item.numero = "Patrimonial";
-  item.unidade = clean(getProp(b, "unidade"), 150);
+  item.unidade = padUnidade(clean(getProp(b, "unidade"), 150));
   item.empresa = clean(getProp(b, "empresa"), 150);
   if (!item.numero) throw bad("Informe o Nº do chamado CPFL.");
   if (!item.unidade) throw bad("Informe a unidade.");
@@ -232,6 +235,7 @@ function ensureCadastros(data: Dados): boolean {
   if (!(cad.prioridades || []).length) cad.prioridades = [...DEFAULT_PRIORIDADES];
   if (!(cad.statusOrcamento || []).length) cad.statusOrcamento = [...DEFAULT_STATUS_ORC];
   if (!(cad.tipos || []).length) cad.tipos = [...DEFAULT_TIPOS];
+  cad.unidades = [...new Set((cad.unidades || []).map(padUnidade).filter(Boolean))];
   for (const d of CADASTRO_DEFS) {
     const list: string[] = [];
     for (const v of cad[d.key] || []) if (v && !list.includes(v)) list.push(v);
@@ -904,32 +908,42 @@ async function rotear(req: Request, ctx: Ctx): Promise<Response> {
     const lista = str(b.lista);
     const def = CADASTRO_DEFS.find((d) => d.key === lista); if (!def) throw bad("Cadastro inválido.");
     let cur = [...(data.cadastros[lista] || [])];
-    const valor = clean(b.valor, 200), novo = clean(b.novo, 200);
+    // unidades: grava sempre padronizadas e compara sem acento; demais listas: compara sem diferenciar maiúsculas
+    const fmt = (x: string) => (lista === "unidades" ? padUnidade(x) : x);
+    const chave = (x: string) => (lista === "unidades" ? padUnidade(x) : x.toUpperCase());
+    const valor = clean(b.valor, 200), novo = fmt(clean(b.novo, 200));
     let afetados = 0, adicionados = 0, ignorados = 0;
     const mud: Item[] = []; const hs: Hist[] = [];
     switch (str(b.acao)) {
       case "adicionar-varios": {
-        const colados = (b.itens || []).map((x: unknown) => clean(x, 200)).filter((x: string) => x);
+        const colados = (b.itens || []).map((x: unknown) => fmt(clean(x, 200))).filter((x: string) => x);
         if (!colados.length && !b.ordenarTudo) throw bad("Nenhum item informado.");
         if (colados.length > 5000) throw bad("Máximo de 5.000 itens por vez.");
-        const ja = new Set(cur.map((v) => v.toUpperCase()));
-        for (const v of colados) { const k = v.toUpperCase(); if (ja.has(k)) { ignorados++; continue; } ja.add(k); cur.push(v); adicionados++; }
+        const ja = new Set(cur.map(chave));
+        for (const v of colados) { const k = chave(v); if (ja.has(k)) { ignorados++; continue; } ja.add(k); cur.push(v); adicionados++; }
         if (b.ordenarTudo) cur.sort((a, c) => a.localeCompare(c, "pt-BR", { sensitivity: "base" }));
         if (!adicionados && !b.ordenarTudo) return json(200, { ok: true, adicionados: 0, ignorados }, ctx);
         hs.push(hist(null, "Cadastro em lote", `${def.header}: ${adicionados} item(ns) adicionado(s), ${ignorados} já existiam ou estavam repetidos`));
         break;
       }
-      case "adicionar":
-        if (!valor) throw bad("Digite o nome.");
-        if (cur.some((x) => x.toUpperCase() === valor.toUpperCase())) throw bad(`'${valor}' já está cadastrado.`);
-        cur.push(valor); break;
+      case "adicionar": {
+        const v = fmt(valor);
+        if (!v) throw bad("Digite o nome.");
+        const ja = cur.find((x) => chave(x) === chave(v));
+        if (ja) throw bad(`'${ja}' já está cadastrado.`);
+        cur.push(v); break;
+      }
       case "renomear": {
         if (!novo) throw bad("Digite o novo nome.");
         const idx = cur.indexOf(valor); if (idx < 0) throw bad("Item não encontrado.");
-        if (novo !== valor && cur.some((x) => x.toUpperCase() === novo.toUpperCase() && x !== valor)) throw bad(`'${novo}' já está cadastrado.`);
-        cur[idx] = novo;
-        for (const it of data.chamados) if (str(it[def.campo]) === valor) { it[def.campo] = novo; it.atualizadoEm = nowSec(); mud.push(it); afetados++; }
-        if (afetados) hs.push(hist(null, "Cadastro renomeado", `${def.header}: ${valor} -> ${novo} (${afetados} chamados atualizados)`));
+        // nome igual a outro item já cadastrado: unifica os dois (os chamados passam para o item que fica), após confirmação na tela
+        const outro = cur.find((x, j) => j !== idx && chave(x) === chave(novo));
+        if (outro && !b.unificar) throw new Erro(409, `'${outro}' já está cadastrado.`, { unificar: true, destino: outro });
+        const destino = outro || novo;
+        if (outro) cur.splice(idx, 1); else cur[idx] = novo;
+        for (const it of data.chamados) if (str(it[def.campo]) === valor) { it[def.campo] = destino; it.atualizadoEm = nowSec(); mud.push(it); afetados++; }
+        if (outro) hs.push(hist(null, "Cadastro unificado", `${def.header}: ${valor} -> ${destino} (${afetados} chamados atualizados)`));
+        else if (afetados) hs.push(hist(null, "Cadastro renomeado", `${def.header}: ${valor} -> ${novo} (${afetados} chamados atualizados)`));
         break;
       }
       case "remover": {
