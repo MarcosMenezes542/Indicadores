@@ -163,7 +163,10 @@ function completeItem(it: Item, hoje: string) {
 const ORC_EXECUTADO = "Executado";
 // unidades padronizadas: sem acento, em maiúsculas e sem espaços repetidos (evita "SÃO JOSÉ" e "SAO JOSE" como unidades diferentes)
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const padUnidade = (s: unknown) => semAcento(str(s)).replace(/\s+/g, " ").trim().toUpperCase();
+// também tira zeros à esquerda dos números ("CCM CAMPINAS 01" -> "CCM CAMPINAS 1")
+const padUnidade = (s: unknown) => semAcento(str(s)).replace(/\s+/g, " ").trim().toUpperCase().replace(/\b0+(\d)/g, "$1");
+// ordem alfabética, com números em ordem natural (1, 2, 10)
+const ordenarUnidades = (l: string[]) => l.sort((a, c) => a.localeCompare(c, "pt-BR", { numeric: true, sensitivity: "base" }));
 function novoChamado(): Item { const o: Item = {}; for (const c of COLUMNS) o[c.key] = null; return o; }
 const testNumeroPortal = (n: string) => /^\d+$/.test(n);
 const getProp = (b: any, k: string) => (b && typeof b === "object" ? b[k] : undefined);
@@ -235,7 +238,7 @@ function ensureCadastros(data: Dados): boolean {
   if (!(cad.prioridades || []).length) cad.prioridades = [...DEFAULT_PRIORIDADES];
   if (!(cad.statusOrcamento || []).length) cad.statusOrcamento = [...DEFAULT_STATUS_ORC];
   if (!(cad.tipos || []).length) cad.tipos = [...DEFAULT_TIPOS];
-  cad.unidades = [...new Set((cad.unidades || []).map(padUnidade).filter(Boolean))];
+  cad.unidades = ordenarUnidades([...new Set((cad.unidades || []).map(padUnidade).filter(Boolean))]);
   for (const d of CADASTRO_DEFS) {
     const list: string[] = [];
     for (const v of cad[d.key] || []) if (v && !list.includes(v)) list.push(v);
@@ -958,6 +961,7 @@ async function rotear(req: Request, ctx: Ctx): Promise<Response> {
       }
       default: throw bad("Ação inválida.");
     }
+    if (lista === "unidades" && str(b.acao) !== "ordenar") ordenarUnidades(cur);   // unidades sempre em ordem alfabética
     data.cadastros[lista] = cur;
     if (mud.length) { await backupDiario(data); await putChamados(mud); }
     await putCadastros(data.cadastros);
