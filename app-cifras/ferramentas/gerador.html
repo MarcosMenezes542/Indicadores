@@ -78,7 +78,7 @@
   <section>
     <h2>Enviar o app para um cliente</h2>
     <p class="suave">Um único link serve para Android e iPhone: a página mostra o jeito certo de instalar em cada celular.</p>
-    <input id="link-app" placeholder="https://seu-app.vercel.app" autocomplete="off" />
+    <input id="link-app" placeholder="https://palco-cifras-ten.vercel.app" autocomplete="off" />
     <div class="botoes">
       <button id="copiar-link">Copiar link</button>
       <button id="enviar-link" class="whats">Enviar link pelo WhatsApp</button>
@@ -305,7 +305,7 @@ $('historico').onclick = (e) => {
 escolherTipo('teste');
 
 // ---- link do app
-const LINK_PADRAO = 'https://palco-cifras.vercel.app';
+const LINK_PADRAO = 'https://palco-cifras-ten.vercel.app';
 $('link-app').value = localStorage.getItem('palco.gerador.link') || LINK_PADRAO;
 $('link-app').addEventListener('change', (e) => localStorage.setItem('palco.gerador.link', e.target.value.trim()));
 const linkApp = () => $('link-app').value.trim() || LINK_PADRAO;

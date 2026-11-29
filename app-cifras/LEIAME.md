@@ -104,6 +104,28 @@ PALCO_KEY_ALIAS=palco
 PALCO_KEY_SENHA=...
 ```
 
+## Android e iPhone: um único link
+
+O app é publicado em **https://palco-cifras-ten.vercel.app** (gratuito, no Vercel):
+
+| Endereço | O que é |
+|---|---|
+| `/` | Página de download. Mostra primeiro a opção do celular de quem abriu |
+| `/Palco.apk` | Aplicativo Android |
+| `/app/` | Aplicativo em versão web, para iPhone (instala pelo Safari) |
+
+No gerador, use **Enviar link pelo WhatsApp** para mandar o link com as instruções.
+
+**iPhone:** a pessoa abre o link no Safari, toca em *Abrir o aplicativo* e depois em *Compartilhar › Adicionar à Tela de Início*. O app passa a abrir pelo ícone, em tela cheia e sem internet. A ativação é igual à do Android, com o mesmo gerador e a mesma chave.
+
+Cuidados com o iPhone:
+- A pessoa deve usar **sempre pelo ícone**. O app instalado guarda as músicas e a ativação separadas do Safari.
+- Se ela **apagar o ícone**, perde as músicas e a ativação, e o código do aparelho muda. Recomende o backup (Ajustes › Exportar).
+- **Seguir a voz** e **tela sempre ligada** dependem da versão do iOS.
+- A proteção da versão web é mais fraca que a do Android: alguém com conhecimento técnico pode copiar o site.
+
+**Atualizar o site:** a pasta publicada é montada por `node ferramentas/montar-site.mjs` (cria `dist/`). Para trocar o APK da página, substitua `site/Palco.apk`. Ao mudar o app web, aumente `VERSAO` em `www/sw.js` para os iPhones buscarem a atualização.
+
 ## Testar no computador
 ```bash
 npm run servir   # abre em http://localhost:8080
