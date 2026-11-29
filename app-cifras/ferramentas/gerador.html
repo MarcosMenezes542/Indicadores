@@ -76,12 +76,12 @@
   </section>
 
   <section>
-    <h2>Enviar o app para um cliente</h2>
-    <p class="suave">Um único link serve para Android e iPhone: a página mostra o jeito certo de instalar em cada celular.</p>
+    <h2>Enviar o app para cliente de iPhone</h2>
+    <p class="suave">Para Android, continue enviando o arquivo APK. Para iPhone, envie este link: a pessoa instala pelo Safari.</p>
     <input id="link-app" placeholder="https://palco-cifras-ten.vercel.app" autocomplete="off" />
     <div class="botoes">
       <button id="copiar-link">Copiar link</button>
-      <button id="enviar-link" class="whats">Enviar link pelo WhatsApp</button>
+      <button id="enviar-link" class="whats">Enviar link do iPhone</button>
     </div>
   </section>
 
@@ -308,10 +308,10 @@ escolherTipo('teste');
 const LINK_PADRAO = 'https://palco-cifras-ten.vercel.app';
 $('link-app').value = localStorage.getItem('palco.gerador.link') || LINK_PADRAO;
 $('link-app').addEventListener('change', (e) => localStorage.setItem('palco.gerador.link', e.target.value.trim()));
-const linkApp = () => $('link-app').value.trim() || LINK_PADRAO;
+const linkApp = () => ($('link-app').value.trim() || LINK_PADRAO).replace(/\/+$/, '') + '/app/';
 $('copiar-link').onclick = () => copiar(linkApp());
 $('enviar-link').onclick = () => {
-  const t = `Olá! Aqui está o app Palco 🎶\n\n${linkApp()}\n\n📱 Android: toque em "Baixar o aplicativo" e instale.\n🍎 iPhone: abra o link no Safari, toque em "Abrir o aplicativo", depois em Compartilhar › "Adicionar à Tela de Início".\n\nDepois de instalar, abra o app, toque em "Ativar" e me envie o código que aparecer.`;
+  const t = `Olá! Aqui está o app Palco para iPhone 🎶\n\n${linkApp()}\n\n1. Abra o link no Safari.\n2. Toque em Compartilhar (quadrado com a seta) › "Adicionar à Tela de Início".\n3. Abra o Palco pelo novo ícone, toque em "Ativar" e me envie o código que aparecer.\n\nUse sempre pelo ícone: suas músicas ficam guardadas nele.`;
   window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
 };
 

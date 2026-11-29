@@ -114,7 +114,7 @@ O app é publicado em **https://palco-cifras-ten.vercel.app** (gratuito, no Verc
 | `/Palco.apk` | Aplicativo Android |
 | `/app/` | Aplicativo em versão web, para iPhone (instala pelo Safari) |
 
-No gerador, use **Enviar link pelo WhatsApp** para mandar o link com as instruções.
+**Android** continua como antes: envie o arquivo APK pelo WhatsApp (ou o link `/Palco.apk`). **iPhone:** no gerador, use **Enviar link do iPhone**, que manda o link `/app/` com as instruções.
 
 **iPhone:** a pessoa abre o link no Safari, toca em *Abrir o aplicativo* e depois em *Compartilhar › Adicionar à Tela de Início*. O app passa a abrir pelo ícone, em tela cheia e sem internet. A ativação é igual à do Android, com o mesmo gerador e a mesma chave.
 
