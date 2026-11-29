@@ -74,6 +74,16 @@ export async function compartilharArquivo(nome, conteudo) {
     return;
   }
   const blob = new Blob([conteudo], { type: 'application/json' });
+  // iPhone e Android pelo navegador: abre o menu "compartilhar" (Arquivos, WhatsApp...)
+  try {
+    const arquivo = new File([blob], nome, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+      await navigator.share({ files: [arquivo], title: nome });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+  }
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = nome;
@@ -84,4 +94,23 @@ export async function compartilharArquivo(nome, conteudo) {
 export function abrirLinkExterno(url) {
   if (ehNativo()) window.location.href = url;
   else window.open(url, '_blank', 'noopener');
+}
+
+// ------------------------------------------------------------------ versão web (iPhone)
+
+export const ehIOS = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/** Aberto pelo ícone da tela de início (e não dentro do Safari/Chrome). */
+export const estaInstalado = () =>
+  window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+/** Prepara a versão web: funciona sem internet e pede para não apagar os dados. */
+export function prepararWeb() {
+  if (ehNativo()) return;
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker', e));
+  }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }

@@ -7,6 +7,7 @@ import {
 import { SeguidorDeVoz } from './voz.js';
 import {
   manterTelaLigada, copiarTexto, lerAreaDeTransferencia, compartilharArquivo, abrirLinkExterno,
+  ehNativo, ehIOS, estaInstalado, prepararWeb,
 } from './nativo.js';
 
 const app = document.getElementById('app');
@@ -504,7 +505,7 @@ async function telaAjustes() {
           <li><b>Tela cheia:</b> toque na cifra para esconder os controles.</li>
         </ul>
       </section>
-      <p class="versao">${esc(CONFIG.nomeApp)} · versão 1.1</p>
+      <p class="versao">${esc(CONFIG.nomeApp)} · versão 1.2</p>
     </main>`;
 
   document.getElementById('exportar').addEventListener('click', async () => {
@@ -660,7 +661,34 @@ async function atualizarLicenca() {
   estado.ativado = estado.licenca.ativo;
 }
 
+/** No iPhone, pelo Safari: ensina a instalar na tela de início. */
+function dicaInstalarIPhone() {
+  if (ehNativo() || !ehIOS() || estaInstalado() || sessionStorage.getItem('palco.dicaInstalar')) return;
+  const compartilhar = svg('<path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>');
+  const caixa = document.createElement('div');
+  caixa.className = 'instalar-ios';
+  caixa.innerHTML = `
+    <div class="instalar-cartao" role="dialog" aria-label="Instalar o app">
+      <img src="img/apple-touch-icon.png" alt="" />
+      <h2>Instale o ${esc(CONFIG.nomeApp)} no iPhone</h2>
+      <ol>
+        <li>Toque em <b>Compartilhar</b> <span class="ico-ios">${compartilhar}</span> na barra do Safari</li>
+        <li>Escolha <b>Adicionar à Tela de Início</b></li>
+        <li>Abra o app pelo novo ícone e faça a ativação por lá</li>
+      </ol>
+      <p>Importante: use sempre pelo ícone. Músicas e ativação ficam guardadas no app instalado.</p>
+      <button class="btn primario grande" id="fechar-dica">Entendi</button>
+    </div>`;
+  document.body.appendChild(caixa);
+  caixa.querySelector('#fechar-dica').addEventListener('click', () => {
+    sessionStorage.setItem('palco.dicaInstalar', '1');
+    caixa.remove();
+  });
+}
+
 async function iniciar() {
+  prepararWeb();
+  dicaInstalarIPhone();
   await atualizarLicenca();
   // Confere a validade a cada minuto (para testes curtos, de horas).
   setInterval(async () => {

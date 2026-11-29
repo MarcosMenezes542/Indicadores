@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0d12" />
+<title>Palco · Baixar o app</title>
+<meta name="description" content="Cifras que rolam sozinhas e acompanham a sua voz. Baixe para Android ou use no iPhone." />
+<link rel="icon" href="app/img/icone.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="app/img/apple-touch-icon.png" />
+<style>
+  :root { --fundo:#0b0d12; --sup:#141821; --sup2:#1b2030; --borda:rgba(255,255,255,.08); --texto:#eef0f6; --suave:#9ba3b4;
+    --grad:linear-gradient(135deg,#8b5cf6,#22d3ee); }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; color:var(--texto); font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    background:var(--fundo) radial-gradient(900px 500px at 100% -10%,rgba(139,92,246,.18),transparent 60%) fixed; }
+  main { max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 36px) 18px 48px; display:grid; gap:18px; }
+  .topo { text-align:center; display:grid; justify-items:center; gap:10px; margin-bottom:6px; }
+  .topo img { width:92px; height:92px; border-radius:26px; box-shadow:0 18px 44px rgba(139,92,246,.45); }
+  h1 { margin:0; font-size:32px; letter-spacing:-.02em; } .topo p { margin:0; color:var(--suave); }
+  .opcao { background:var(--sup); border:1px solid var(--borda); border-radius:24px; padding:20px; display:grid; gap:14px; }
+  .opcao.destaque { border-color:rgba(139,92,246,.6); box-shadow:0 0 0 1px rgba(139,92,246,.25), 0 20px 50px rgba(0,0,0,.35); }
+  .cab { display:flex; align-items:center; gap:12px; } .cab svg { width:30px; height:30px; flex:none; }
+  h2 { margin:0; font-size:19px; } .cab small { display:block; color:var(--suave); font-size:13px; }
+  .selo { margin-left:auto; white-space:nowrap; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; background:var(--grad); color:#fff; }
+  .btn { display:flex; align-items:center; justify-content:center; gap:8px; min-height:54px; border-radius:16px; font-weight:700; font-size:17px;
+    text-decoration:none; color:#fff; background:var(--grad); box-shadow:0 12px 30px rgba(139,92,246,.35); }
+  .btn.sec { background:var(--sup2); box-shadow:none; border:1px solid var(--borda); }
+  ol { margin:0; padding-left:22px; color:var(--suave); display:grid; gap:8px; font-size:15px; } ol b { color:var(--texto); }
+  .ico { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:7px; background:var(--sup2); color:#60a5fa; vertical-align:middle; }
+  .ico svg { width:15px; height:15px; }
+  .aviso { font-size:13px; color:#fbbf24; background:rgba(251,191,36,.08); border:1px solid rgba(251,191,36,.25); padding:10px 12px; border-radius:12px; }
+  footer { text-align:center; color:#6b7385; font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topo">
+    <img src="app/img/apple-touch-icon.png" alt="" />
+    <h1>Palco</h1>
+    <p>Cifras que rolam sozinhas e acompanham a sua voz.</p>
+  </div>
+
+  <section class="opcao" id="android">
+    <div class="cab">
+      <svg viewBox="0 0 24 24" fill="#34d399"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.4 11.4 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+      <div><h2>Android</h2><small>Aplicativo para instalar</small></div>
+    </div>
+    <a class="btn" href="Palco.apk" download>Baixar o aplicativo</a>
+    <ol>
+      <li>Toque em <b>Baixar o aplicativo</b> e abra o arquivo baixado.</li>
+      <li>Se o celular pedir, permita <b>instalar apps desta fonte</b>.</li>
+      <li>Toque em <b>Instalar</b> e abra o Palco.</li>
+    </ol>
+  </section>
+
+  <section class="opcao" id="iphone">
+    <div class="cab">
+      <svg viewBox="0 0 24 24" fill="#e5e7eb"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9C5.9 6.8 4.3 7.8 3.4 9.4c-1.9 3.2-.5 8 1.3 10.6.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.9 3.4-.9s2 .9 3.4.8c1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.9-1.1-3-4.3zM13.8 5c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg>
+      <div><h2>iPhone</h2><small>Instale pelo Safari, sem App Store</small></div>
+    </div>
+    <a class="btn" href="app/">Abrir o aplicativo</a>
+    <ol>
+      <li>Abra este link no <b>Safari</b> e toque em <b>Abrir o aplicativo</b>.</li>
+      <li>Toque em <b>Compartilhar</b> <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span> e depois em <b>Adicionar à Tela de Início</b>.</li>
+      <li>Abra o Palco pelo <b>novo ícone</b> e faça a ativação por lá.</li>
+    </ol>
+    <div class="aviso" id="aviso-safari" hidden>Você está fora do Safari. Copie este link e abra no Safari para conseguir instalar.</div>
+  </section>
+
+  <footer>Dúvidas? Fale com quem te enviou este link.</footer>
+</main>
+<script>
+  const ua = navigator.userAgent;
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  const principal = ios ? 'iphone' : android ? 'android' : null;
+  if (principal) {
+    const el = document.getElementById(principal);
+    el.classList.add('destaque');
+    el.querySelector('.cab').insertAdjacentHTML('beforeend', '<span class="selo">Seu celular</span>');
+    el.parentNode.insertBefore(el, document.querySelector('.opcao'));
+    const outro = document.getElementById(principal === 'ios' || principal === 'iphone' ? 'android' : 'iphone');
+    outro.querySelector('.btn').classList.add('sec');
+  }
+  // Dentro do WhatsApp/Instagram o iPhone não permite instalar: avisa para abrir no Safari.
+  if (ios && (/Instagram|FBAN|FBAV|Line\//.test(ua) || !/Safari/.test(ua))) {
+    document.getElementById('aviso-safari').hidden = false;
+  }
+</script>
+</body>
+</html>

@@ -75,6 +75,16 @@
     </div>
   </section>
 
+  <section>
+    <h2>Enviar o app para um cliente</h2>
+    <p class="suave">Um único link serve para Android e iPhone: a página mostra o jeito certo de instalar em cada celular.</p>
+    <input id="link-app" placeholder="https://seu-app.vercel.app" autocomplete="off" />
+    <div class="botoes">
+      <button id="copiar-link">Copiar link</button>
+      <button id="enviar-link" class="whats">Enviar link pelo WhatsApp</button>
+    </div>
+  </section>
+
   <section id="area-ativar">
     <h2>2. Ativar um cliente</h2>
     <input id="cliente" placeholder="Nome do cliente (opcional, só para seu controle)" />
@@ -293,6 +303,17 @@ $('historico').onclick = (e) => {
   $('area-ativar').scrollIntoView({ behavior: 'smooth' });
 };
 escolherTipo('teste');
+
+// ---- link do app
+const LINK_PADRAO = 'https://palco-cifras.vercel.app';
+$('link-app').value = localStorage.getItem('palco.gerador.link') || LINK_PADRAO;
+$('link-app').addEventListener('change', (e) => localStorage.setItem('palco.gerador.link', e.target.value.trim()));
+const linkApp = () => $('link-app').value.trim() || LINK_PADRAO;
+$('copiar-link').onclick = () => copiar(linkApp());
+$('enviar-link').onclick = () => {
+  const t = `Olá! Aqui está o app Palco 🎶\n\n${linkApp()}\n\n📱 Android: toque em "Baixar o aplicativo" e instale.\n🍎 iPhone: abra o link no Safari, toque em "Abrir o aplicativo", depois em Compartilhar › "Adicionar à Tela de Início".\n\nDepois de instalar, abra o app, toque em "Ativar" e me envie o código que aparecer.`;
+  window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
+};
 
 const salva = localStorage.getItem('palco.gerador.chave');
 if (salva) carregar(JSON.parse(salva), false);
