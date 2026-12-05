@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#1a1a1a">
 <title>{% block titulo %}Frota{% endblock %} · {{ empresa }}</title>
 <link rel="manifest" href="{{ url_for('manifest') }}">
-<link rel="icon" href="{{ url_for('static', filename='icone.svg') }}">
-<link rel="apple-touch-icon" href="{{ url_for('static', filename='icone.svg') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CMSeg Frota">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -15,8 +17,8 @@
 <header class="top">
   <div class="barra">
     <button class="menu-btn" onclick="document.getElementById('nav').classList.toggle('aberto')" aria-label="Menu">☰</button>
-    <a class="marca" href="{{ url_for('inicio') }}"><img src="{{ url_for('static', filename='icone.svg') }}" alt="">Frota</a>
-    <span class="usu">{{ user.nome.split(' ')[0] }} · <a href="{{ url_for('logout') }}">Sair</a></span>
+    <a class="marca" href="{{ url_for('inicio') }}"><img src="{{ url_for('static', filename='emblema-cmseg.png') }}" alt="CMSeg"><span>CMSeg <b>Frota</b></span></a>
+    <span class="usu">{{ user.nome.split(' ')[0] }} · <a href="{{ url_for('minha_senha') }}" class="esconde-cel">Senha</a><span class="esconde-cel"> · </span><a href="{{ url_for('logout') }}">Sair</a></span>
     {% set ep = request.endpoint or '' %}
     <nav id="nav">
       <a href="{{ url_for('inicio') }}" class="{{ 'ativo' if ep=='inicio' }}">Início</a>
@@ -31,12 +33,13 @@
       <a href="{{ url_for('usuarios') }}" class="{{ 'ativo' if ep=='usuarios' }}">Usuários</a>
       <a href="{{ url_for('configuracoes') }}" class="{{ 'ativo' if ep=='configuracoes' }}">Configurações</a>
       {% endif %}
-      <a href="{{ url_for('minha_senha') }}" class="{{ 'ativo' if ep=='minha_senha' }}">Minha senha</a>
+      <a href="{{ url_for('minha_senha') }}" class="{{ 'ativo' if ep=='minha_senha' }} so-celular">Minha senha</a>
     </nav>
   </div>
 </header>
 {% endif %}
 <main>
+  <div class="so-impressao"><img src="{{ url_for('static', filename='marca-cmseg.png') }}" alt="CMSeg"><span>Controle de Frota · impresso em {{ agora_txt }}</span></div>
   {% with msgs = get_flashed_messages(with_categories=true) %}
     {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
   {% endwith %}

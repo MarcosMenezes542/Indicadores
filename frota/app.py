@@ -152,7 +152,7 @@ PLANOS_PADRAO = [
 ]
 
 CONFIG_PADRAO = {
-    "empresa": "Minha Empresa",
+    "empresa": "CMSeg",
     "antecedencia_km": "1000",
     "antecedencia_dias": "15",
     "itens_checklist": ITENS_CHECKLIST_PADRAO,
@@ -273,6 +273,7 @@ def init_db():
             db.execute(f"ALTER TABLE checklists ADD COLUMN {col} {tipo}")
     for k, v in CONFIG_PADRAO.items():
         db.execute("INSERT OR IGNORE INTO config (chave, valor) VALUES (?, ?)", (k, v))
+    db.execute("UPDATE config SET valor = 'CMSeg' WHERE chave = 'empresa' AND valor = 'Minha Empresa'")
     if not db.execute("SELECT 1 FROM usuarios LIMIT 1").fetchone():
         db.execute(
             "INSERT INTO usuarios (nome, login, senha_hash, perfil, trocar_senha) VALUES (?,?,?,?,1)",
@@ -465,7 +466,7 @@ def contexto():
         session["csrf"] = secrets.token_hex(16)
     return {
         "csrf": session["csrf"], "user": g.get("user"), "PERFIS": PERFIS,
-        "empresa": cfg("empresa"), "agora_ano": date.today().year, "STATUS_GPS": STATUS_GPS, "link_mapa": link_mapa,
+        "empresa": cfg("empresa"), "agora_ano": date.today().year, "agora_txt": datetime.now().strftime("%d/%m/%Y %H:%M"), "STATUS_GPS": STATUS_GPS, "link_mapa": link_mapa,
     }
 
 
@@ -1211,9 +1212,14 @@ def apos(resp):
 @app.route("/manifest.webmanifest")
 def manifest():
     return jsonify({
-        "name": "Frota - " + cfg("empresa"), "short_name": "Frota", "start_url": "/", "display": "standalone",
-        "background_color": "#0f172a", "theme_color": "#0f172a",
-        "icons": [{"src": url_for("static", filename="icone.svg"), "sizes": "any", "type": "image/svg+xml"}],
+        "name": "CMSeg Frota", "short_name": "CMSeg Frota", "start_url": "/", "display": "standalone",
+        "background_color": "#ffffff", "theme_color": "#1a1a1a",
+        "icons": [
+            {"src": url_for("static", filename="icone-192.png"), "sizes": "192x192", "type": "image/png"},
+            {"src": url_for("static", filename="icone-512.png"), "sizes": "512x512", "type": "image/png"},
+            {"src": url_for("static", filename="icone-maskable-512.png"), "sizes": "512x512", "type": "image/png",
+             "purpose": "maskable"},
+        ],
     })
 
 
