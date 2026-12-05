@@ -87,6 +87,8 @@ contra quem altera o navegador de propósito.
 
 **Atualizar o sistema:** baixe a nova versão e rode o `INSTALAR.bat` dela — os dados e configurações são mantidos.
 **Trocar de máquina:** instale na nova máquina e copie a pasta `C:\CMSegFrota\dados` da antiga (com o sistema parado).
+**Esqueceu a senha do admin:** `RESETAR-SENHA.bat` (no servidor) volta para `admin` / `admin123`.
+**Problemas:** `DIAGNOSTICO.bat` gera um relatório na Área de Trabalho.
 **Desinstalar:** `DESINSTALAR.bat` (mantém os dados, a menos que você digite APAGAR).
 **Registro de funcionamento:** `C:\CMSegFrota\dados\sistema.log` · Registro da instalação: `%TEMP%\cmseg_frota_instalacao.log`.
 
