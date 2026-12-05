@@ -19,3 +19,4 @@
 {% if c.observacoes %}<div class="card" style="margin-top:16px"><label>Observações</label>{{ c.observacoes }}</div>{% endif %}
 {% if fotos %}<h2>Fotos</h2><div class="fotos">{% for f in fotos %}<a href="{{ url_for('foto', nome=f.arquivo) }}" target="_blank"><img src="{{ url_for('foto', nome=f.arquivo) }}" alt=""></a>{% endfor %}</div>{% endif %}
 {% endblock %}
+{% block scripts %}{% if request.args.get('enviado') %}<script>localStorage.removeItem('rascunho_checklist_{{ user.id }}');</script>{% endif %}{% endblock %}

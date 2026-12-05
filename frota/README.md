@@ -18,6 +18,7 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 | **Manutenções** | Registro com oficina, custo, KM e status (Aberta / Em andamento / Concluída). Ao concluir uma preventiva, a contagem é reiniciada. |
 | **Relatórios** | KM rodado, custos preventiva/corretiva, custo por km — exporta CSV (abre no Excel). |
 | **Usuários e perfis** | Administrador, Supervisor e Vigilante. |
+| **Uso em rua (4G)** | Rascunho do check list salvo no celular (não perde nada se o sinal cair), aviso de sem internet e fotos reduzidas automaticamente. |
 | **Backup** | Automático 1x por dia em `dados/backups` (mantém 60) e botão de backup manual. |
 
 ### Perfis
@@ -38,8 +39,8 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
    ```
 5. Primeiro acesso: usuário **`admin`**, senha **`admin123`** — o sistema obriga a trocar a senha.
 
-### Acesso pelos celulares
-- O celular precisa estar na **mesma rede (Wi-Fi) do servidor**. Abra o endereço `http://IP-DO-SERVIDOR:5000`.
+### Acesso na rede local da empresa
+- Quem estiver na **mesma rede (Wi-Fi) do servidor** pode abrir `http://IP-DO-SERVIDOR:5000`.
 - No Windows, libere a porta no firewall (PowerShell como administrador):
   ```
   New-NetFirewallRule -DisplayName "Sistema de Frotas" -Direction Inbound -Protocol TCP -LocalPort 5000 -Action Allow
@@ -47,15 +48,14 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 - Fixe o IP do servidor (IP estático ou reserva DHCP no roteador) para o endereço não mudar.
 - No celular, use "Adicionar à tela inicial" para o sistema virar um ícone como um aplicativo.
 
-### Acesso fora da empresa (viaturas em rua usando 4G)
-Por padrão o sistema só é acessível dentro da rede da empresa. Para o vigilante enviar o check list pelo 4G,
-as opções mais seguras são:
-- **VPN** (ex.: Tailscale, WireGuard, ZeroTier) — recomendada: nada fica exposto na internet.
-- Redirecionamento de porta no roteador **com HTTPS** (proxy reverso como Caddy/Nginx + certificado). Não exponha a porta 5000 sem HTTPS.
+### Acesso de outros locais (4G / outras redes) — IMPORTANTE
+Supervisores e vigilantes em outros locais acessam por um **endereço HTTPS fixo** criado por um túnel seguro
+(Cloudflare Tunnel ou Tailscale Funnel), **sem abrir portas no roteador** e com os dados continuando no servidor da empresa.
+**Passo a passo completo em [ACESSO_REMOTO.md](ACESSO_REMOTO.md).**
 
 ### Iniciar automaticamente com o Windows
-Crie um atalho para `iniciar_windows.bat` em `shell:startup` (Win+R → `shell:startup`), ou use o Agendador de Tarefas
-com o gatilho "Ao iniciar o computador".
+Depois de rodar `iniciar_windows.bat` uma vez, execute `instalar_inicio_automatico_windows.bat` **como administrador**:
+o sistema passa a iniciar sozinho quando o servidor ligar, mesmo sem ninguém logado.
 
 ## Configurações úteis
 Em **Configurações** (admin):

@@ -4,8 +4,8 @@
 <form method="post" class="card" style="max-width:420px">
   <input type="hidden" name="_csrf" value="{{ csrf }}">
   <div class="campo"><label>Senha atual</label><input type="password" name="atual" required></div>
-  <div class="campo"><label>Nova senha (mín. 6 caracteres)</label><input type="password" name="nova" minlength="6" required></div>
-  <div class="campo"><label>Confirme a nova senha</label><input type="password" name="confirma" minlength="6" required></div>
+  <div class="campo"><label>Nova senha (mín. 8 caracteres)</label><input type="password" name="nova" minlength="8" required></div>
+  <div class="campo"><label>Confirme a nova senha</label><input type="password" name="confirma" minlength="8" required></div>
   <button class="btn">Salvar</button>
 </form>
 {% endblock %}

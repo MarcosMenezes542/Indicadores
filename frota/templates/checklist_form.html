@@ -1,6 +1,9 @@
 {% extends 'base.html' %}{% block titulo %}Check list{% endblock %}
 {% block conteudo %}
 <h1>📋 Check list da viatura</h1>
+<div class="flash aviso" id="aviso-rascunho" style="display:none">📝 Recuperamos um check list que não foi enviado. Confira os dados e envie.
+  <button type="button" class="btn sec peq" onclick="Rascunho.descartar()">Descartar</button></div>
+<div class="flash erro" id="aviso-offline" style="display:none">📵 Sem conexão com a internet. Você pode continuar preenchendo — os dados ficam salvos neste celular. Envie quando o sinal voltar.</div>
 <form method="post" enctype="multipart/form-data" id="form-check">
 <input type="hidden" name="_csrf" value="{{ csrf }}">
 <div class="card">
@@ -42,7 +45,8 @@
 <div class="card">
   <div class="campo"><label>Observações gerais</label><textarea name="observacoes" placeholder="Avarias, ocorrências, etc.">{{ f.get('observacoes','') }}</textarea></div>
   <div class="campo"><label>Fotos (opcional — avarias, painel, odômetro)</label>
-    <input type="file" name="fotos" accept="image/*" multiple capture="environment"></div>
+    <input type="file" name="fotos" id="fotos" accept="image/*" multiple>
+    <div class="mut" id="fotos-info">As fotos são reduzidas automaticamente para economizar dados móveis.</div></div>
 </div>
 <button class="btn grande" id="enviar">Enviar check list</button>
 </form>
@@ -83,7 +87,73 @@ async function veiculoMudou() {
 }
 sel.addEventListener('change', veiculoMudou);
 if (sel.value) veiculoMudou();
+// ---------- Rascunho salvo no celular (não perde nada se o sinal cair) ----------
+const Rascunho = (() => {
+  const form = document.getElementById('form-check');
+  const CHAVE = 'rascunho_checklist_{{ user.id }}';
+  const campos = () => [...form.elements].filter(el => el.name && el.name !== '_csrf' && el.type !== 'file' && el.type !== 'submit');
+  function salvar() {
+    const d = {};
+    campos().forEach(el => {
+      if (el.type === 'radio') { if (el.checked) d[el.name] = el.value; }
+      else if (el.type === 'checkbox') d[el.name] = el.checked;
+      else d[el.name] = el.value;
+    });
+    d._quando = Date.now();
+    try { localStorage.setItem(CHAVE, JSON.stringify(d)); } catch (e) {}
+  }
+  function restaurar() {
+    let d; try { d = JSON.parse(localStorage.getItem(CHAVE)); } catch (e) {}
+    if (!d || Date.now() - d._quando > 24 * 3600 * 1000) return false;  // rascunho de até 24h
+    campos().forEach(el => {
+      if (!(el.name in d)) return;
+      if (el.type === 'radio') el.checked = (d[el.name] === el.value);
+      else if (el.type === 'checkbox') el.checked = !!d[el.name];
+      else el.value = d[el.name];
+    });
+    document.querySelectorAll('.item').forEach(div => div.classList.toggle('nok', div.querySelector('input[value=NOK]').checked));
+    return true;
+  }
+  function descartar() { localStorage.removeItem(CHAVE); location.reload(); }
+  form.addEventListener('input', salvar); form.addEventListener('change', salvar);
+  {% if not f %}if (restaurar()) document.getElementById('aviso-rascunho').style.display = 'block';{% else %}salvar();{% endif %}
+  return {descartar};
+})();
+const avisoOff = () => document.getElementById('aviso-offline').style.display = navigator.onLine ? 'none' : 'block';
+addEventListener('online', avisoOff); addEventListener('offline', avisoOff); avisoOff();
+
+// ---------- Reduz as fotos antes de enviar (economia de 4G) ----------
+const inputFotos = document.getElementById('fotos');
+let processando = false;
+async function reduzir(file) {
+  if (!file.type.startsWith('image/') || file.size < 300 * 1024) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const esc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * esc); cv.height = Math.round(bmp.height * esc);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.75));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', {type: 'image/jpeg'});
+  } catch (e) { return file; }  // formato não suportado: envia original
+}
+inputFotos.addEventListener('change', async () => {
+  if (!inputFotos.files.length || typeof DataTransfer === 'undefined') return;
+  processando = true;
+  const info = document.getElementById('fotos-info'); info.textContent = 'Preparando fotos...';
+  const antes = [...inputFotos.files].reduce((s, f) => s + f.size, 0);
+  const dt = new DataTransfer();
+  for (const f of inputFotos.files) dt.items.add(await reduzir(f));
+  inputFotos.files = dt.files;
+  const depois = [...inputFotos.files].reduce((s, f) => s + f.size, 0);
+  info.textContent = `${inputFotos.files.length} foto(s) pronta(s) — ${(depois / 1048576).toFixed(1)} MB (original ${(antes / 1048576).toFixed(1)} MB)`;
+  processando = false;
+});
+
 document.getElementById('form-check').addEventListener('submit', e => {
+  if (!navigator.onLine) { e.preventDefault(); alert('Sem internet no momento. Seu check list está salvo neste celular — envie quando o sinal voltar.'); return; }
+  if (processando) { e.preventDefault(); alert('Aguarde, as fotos ainda estão sendo preparadas.'); return; }
   const op = sel.selectedOptions[0], km = Number(document.getElementById('km').value.replace(/\D/g, ''));
   if (op && op.dataset.km && km < Number(op.dataset.km)) {
     e.preventDefault(); alert('O KM informado é menor que o último registrado (' + Number(op.dataset.km).toLocaleString('pt-BR') + '). Confira o odômetro.'); return;

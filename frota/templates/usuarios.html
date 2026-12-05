@@ -7,7 +7,7 @@
 <div class="campos">
   <div class="campo"><label>Nome</label><input name="nome" required></div>
   <div class="campo"><label>Login</label><input name="login" required autocapitalize="none"></div>
-  <div class="campo"><label>Senha inicial</label><input name="senha" type="text" minlength="6" required></div>
+  <div class="campo"><label>Senha inicial</label><input name="senha" type="text" minlength="8" required></div>
   <div class="campo"><label>Perfil</label><select name="perfil">{% for k, n in PERFIS.items() %}<option value="{{ k }}" {{ 'selected' if k=='vigilante' }}>{{ n }}</option>{% endfor %}</select></div>
 </div>
 <button class="btn">Criar usuário</button>

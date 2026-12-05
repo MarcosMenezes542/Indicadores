@@ -12,12 +12,16 @@ import os
 import secrets
 import shutil
 import sqlite3
+import threading
+import time
 import uuid
 from datetime import date, datetime, timedelta
 from functools import wraps
 
 from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
                    request, send_file, send_from_directory, session, url_for)
+from flask.sessions import SecureCookieSessionInterface
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -43,7 +47,63 @@ app.config.update(
     SECRET_KEY=_secret_key(),
     MAX_CONTENT_LENGTH=40 * 1024 * 1024,  # até 40 MB por envio (fotos)
     PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
 )
+
+# Acesso pela internet: o sistema fica atrás de um túnel HTTPS (Cloudflare Tunnel ou
+# Tailscale Funnel). O ProxyFix faz o Flask enxergar o protocolo (https) e o IP real.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+
+class SessaoSegura(SecureCookieSessionInterface):
+    """Cookie 'Secure' quando o acesso vem por HTTPS (internet); continua funcionando por HTTP na rede local."""
+    def get_cookie_secure(self, app_):
+        try:
+            return request.is_secure
+        except RuntimeError:
+            return False
+
+
+app.session_interface = SessaoSegura()
+
+SENHA_MIN = 8
+# Proteção contra tentativas de adivinhar senha: 5 erros = bloqueio de 15 minutos
+MAX_TENTATIVAS, BLOQUEIO_SEG = 5, 15 * 60
+_tentativas = {}
+_tent_lock = threading.Lock()
+
+
+def ip_cliente():
+    return request.headers.get("CF-Connecting-IP") or request.remote_addr or "?"
+
+
+def _chaves_login(login_):
+    return ("ip:" + ip_cliente(), "login:" + login_.lower())
+
+
+def login_bloqueado(login_):
+    agora_ = time.time()
+    with _tent_lock:
+        for k in _chaves_login(login_):
+            falhas, ate = _tentativas.get(k, (0, 0))
+            if ate > agora_:
+                return int((ate - agora_) // 60) + 1
+    return 0
+
+
+def registrar_falha(login_):
+    with _tent_lock:
+        for k in _chaves_login(login_):
+            falhas, _ = _tentativas.get(k, (0, 0))
+            falhas += 1
+            _tentativas[k] = (0, time.time() + BLOQUEIO_SEG) if falhas >= MAX_TENTATIVAS else (falhas, 0)
+
+
+def limpar_falhas(login_):
+    with _tent_lock:
+        for k in _chaves_login(login_):
+            _tentativas.pop(k, None)
 
 PERFIS = {"admin": "Administrador", "supervisor": "Supervisor", "vigilante": "Vigilante"}
 STATUS_VEICULO = ["Ativo", "Em manutenção", "Inativo"]
@@ -404,9 +464,14 @@ def fmt_moeda(v):
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        u = get_db().execute("SELECT * FROM usuarios WHERE login = ? AND ativo = 1",
-                             (request.form.get("login", "").strip(),)).fetchone()
+        login_ = request.form.get("login", "").strip()
+        minutos = login_bloqueado(login_)
+        if minutos:
+            flash(f"Muitas tentativas incorretas. Aguarde {minutos} minuto(s) e tente novamente.", "erro")
+            return render_template("login.html")
+        u = get_db().execute("SELECT * FROM usuarios WHERE login = ? AND ativo = 1", (login_,)).fetchone()
         if u and check_password_hash(u["senha_hash"], request.form.get("senha", "")):
+            limpar_falhas(login_)
             csrf = session.get("csrf")
             session.clear()
             session.permanent = True
@@ -414,6 +479,8 @@ def login():
             session["csrf"] = csrf or secrets.token_hex(16)
             nxt = request.args.get("next", "")
             return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("inicio"))
+        registrar_falha(login_)
+        app.logger.warning("Falha de login para '%s' a partir de %s", login_, ip_cliente())
         flash("Usuário ou senha inválidos.", "erro")
     return render_template("login.html")
 
@@ -431,8 +498,10 @@ def minha_senha():
         atual, nova, conf = (request.form.get(k, "") for k in ("atual", "nova", "confirma"))
         if not check_password_hash(g.user["senha_hash"], atual):
             flash("Senha atual incorreta.", "erro")
-        elif len(nova) < 6:
-            flash("A nova senha deve ter pelo menos 6 caracteres.", "erro")
+        elif len(nova) < SENHA_MIN:
+            flash(f"A nova senha deve ter pelo menos {SENHA_MIN} caracteres.", "erro")
+        elif nova == atual or nova.lower() in ("admin123", "12345678", "senha123", g.user["login"].lower()):
+            flash("Escolha uma senha diferente e mais difícil de adivinhar.", "erro")
         elif nova != conf:
             flash("A confirmação não confere.", "erro")
         else:
@@ -680,7 +749,7 @@ def checklist_novo():
                   "uma manutenção corretiva foi aberta e o supervisor será alertado.", "aviso")
         else:
             flash("Check list registrado com sucesso. Boa viagem!", "ok")
-        return redirect(url_for("checklist_ver", cid=cid))
+        return redirect(url_for("checklist_ver", cid=cid, enviado=1))
     return render_template("checklist_form.html", veiculos=veics, itens=itens, f={},
                            COMBUSTIVEL=COMBUSTIVEL, pedir_confirma=False)
 
@@ -963,8 +1032,8 @@ def usuarios():
         if acao == "criar":
             nome, login_, senha = f.get("nome", "").strip(), f.get("login", "").strip(), f.get("senha", "")
             perfil = f.get("perfil") if f.get("perfil") in PERFIS else "vigilante"
-            if not nome or not login_ or len(senha) < 6:
-                flash("Preencha nome, login e senha (mínimo 6 caracteres).", "erro")
+            if not nome or not login_ or len(senha) < SENHA_MIN:
+                flash(f"Preencha nome, login e senha (mínimo {SENHA_MIN} caracteres).", "erro")
             else:
                 try:
                     db.execute("INSERT INTO usuarios (nome, login, senha_hash, perfil, trocar_senha) VALUES (?,?,?,?,1)",
@@ -982,8 +1051,8 @@ def usuarios():
                 db.execute("UPDATE usuarios SET nome = ?, perfil = ?, ativo = ? WHERE id = ?",
                            (f.get("nome", "").strip(), perfil, ativo, uid))
                 if f.get("senha"):
-                    if len(f["senha"]) < 6:
-                        flash("Senha deve ter ao menos 6 caracteres.", "erro")
+                    if len(f["senha"]) < SENHA_MIN:
+                        flash(f"Senha deve ter ao menos {SENHA_MIN} caracteres.", "erro")
                     else:
                         db.execute("UPDATE usuarios SET senha_hash = ?, trocar_senha = 1 WHERE id = ?",
                                    (generate_password_hash(f["senha"]), uid))
@@ -1051,6 +1120,13 @@ def backup_diario():
 
 @app.after_request
 def apos(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    if request.is_secure:
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    if request.endpoint not in ("static", "foto"):
+        resp.headers.setdefault("Cache-Control", "no-store")
     if g.get("user") is not None and request.endpoint == "inicio":
         backup_diario()
     return resp
@@ -1090,6 +1166,7 @@ if __name__ == "__main__":
     import socket
 
     porta = int(os.environ.get("FROTA_PORTA", "5000"))
+    host = os.environ.get("FROTA_HOST", "0.0.0.0")
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
@@ -1102,9 +1179,10 @@ if __name__ == "__main__":
     print(f" Neste computador:  http://localhost:{porta}")
     print(f" Nos celulares (mesma rede Wi-Fi):  http://{ip}:{porta}")
     print(f" Banco de dados: {DB_PATH}")
+    print(" Acesso pela internet: configure o túnel (veja ACESSO_REMOTO.md)")
     print("=" * 60)
     try:
         from waitress import serve
-        serve(app, host="0.0.0.0", port=porta, threads=8)
+        serve(app, host=host, port=porta, threads=8)
     except ImportError:
-        app.run(host="0.0.0.0", port=porta)
+        app.run(host=host, port=porta)
