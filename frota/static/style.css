@@ -204,3 +204,4 @@ textarea[readonly]{background:#f8fafc}
 @media print{body.sem-imprimir>*{display:none!important}
  body.sem-imprimir::before{content:"Impressão não permitida para este perfil.";display:block;padding:40px;font:16px sans-serif}
  .form-excluir,.zona-perigo{display:none!important}}
+input.calculado{background:#f1f5f9;font-weight:700;color:var(--txt);cursor:default}

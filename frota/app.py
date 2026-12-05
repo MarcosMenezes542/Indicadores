@@ -26,7 +26,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "1.6.0"
+VERSAO = "1.6.1"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -311,6 +311,7 @@ CREATE TABLE IF NOT EXISTS abastecimentos (
     km INTEGER,
     litros REAL NOT NULL,
     valor_total REAL NOT NULL,
+    preco_litro REAL,
     combustivel TEXT,
     posto TEXT,
     tanque_cheio INTEGER NOT NULL DEFAULT 1,
@@ -387,6 +388,8 @@ def init_db():
     for col in ("matricula", "telefone"):
         if col not in cols_u:
             db.execute(f"ALTER TABLE usuarios ADD COLUMN {col} TEXT")
+    if "preco_litro" not in {r[1] for r in db.execute("PRAGMA table_info(abastecimentos)")}:
+        db.execute("ALTER TABLE abastecimentos ADD COLUMN preco_litro REAL")
     if "tipo_servico" not in {r[1] for r in db.execute("PRAGMA table_info(manutencoes)")}:
         db.execute("ALTER TABLE manutencoes ADD COLUMN tipo_servico TEXT")
     if not db.execute("SELECT 1 FROM tipos_manutencao LIMIT 1").fetchone():
@@ -1359,22 +1362,24 @@ def _salvar_abastecimento(db, aid=None):
     f = request.form
     vid = to_int(f.get("veiculo_id"))
     v = db.execute("SELECT * FROM veiculos WHERE id = ?", (vid,)).fetchone()
-    litros, valor, km = to_float(f.get("litros")), to_float(f.get("valor_total")), to_int(f.get("km"))
+    litros, preco, km = to_float(f.get("litros")), to_float(f.get("preco_litro")), to_int(f.get("km"))
+    # O valor total é calculado: litros × preço do litro (o que vier digitado no total é ignorado).
+    valor = round(litros * preco, 2) if litros and preco else None
     data_ab = f.get("data") or hoje()
     erro = None
     if not v:
         erro = "Selecione o veículo."
     elif not litros or litros <= 0 or litros > 2000:
         erro = "Informe a quantidade de litros abastecida."
-    elif not valor or valor <= 0:
-        erro = "Informe o valor total pago."
+    elif not preco or preco <= 0:
+        erro = "Informe o preço do litro."
     elif km is None or km < 0:
         erro = "Informe o KM do odômetro no momento do abastecimento."
     elif data_ab > hoje():
         erro = "A data do abastecimento não pode ser no futuro."
-    elif not (0.5 <= valor / litros <= 30):
-        erro = (f"O preço por litro ficou em {fmt_moeda(valor / litros)}. Confira os litros e o valor total "
-                "(use vírgula para os centavos, ex.: 250,00).")
+    elif not (0.5 <= preco <= 30):
+        erro = (f"O preço do litro informado foi {fmt_moeda(preco)}. Confira o valor "
+                "(use vírgula para os centavos, ex.: 5,89).")
     if not erro:
         anterior = db.execute("SELECT km, data FROM abastecimentos WHERE veiculo_id = ? AND km IS NOT NULL AND id != ?"
                               " AND data <= ? ORDER BY data DESC, km DESC LIMIT 1", (vid, aid or 0, data_ab)).fetchone()
@@ -1392,14 +1397,14 @@ def _salvar_abastecimento(db, aid=None):
         sup = supervisor_valido(db, f.get("supervisor_id")) or v["supervisor_id"]
     else:
         sup = v["supervisor_id"]
-    dados = (vid, sup, data_ab, km, litros, valor, f.get("combustivel") if f.get("combustivel") in tipos_combustivel()
+    dados = (vid, sup, data_ab, km, litros, valor, preco, f.get("combustivel") if f.get("combustivel") in tipos_combustivel()
              else None, f.get("posto", "").strip(), 1 if f.get("tanque_cheio") else 0, f.get("observacoes", "").strip())
     if aid:
         db.execute("UPDATE abastecimentos SET veiculo_id=?, supervisor_id=?, data=?, km=?, litros=?, valor_total=?,"
-                   " combustivel=?, posto=?, tanque_cheio=?, observacoes=? WHERE id = ?", (*dados, aid))
+                   " preco_litro=?, combustivel=?, posto=?, tanque_cheio=?, observacoes=? WHERE id = ?", (*dados, aid))
     else:
-        aid = db.execute("INSERT INTO abastecimentos (veiculo_id, supervisor_id, data, km, litros, valor_total, combustivel,"
-                         " posto, tanque_cheio, observacoes, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        aid = db.execute("INSERT INTO abastecimentos (veiculo_id, supervisor_id, data, km, litros, valor_total, preco_litro,"
+                         " combustivel, posto, tanque_cheio, observacoes, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                          (*dados, g.user["id"])).lastrowid
     atualizar_km(db, vid, km)
     db.commit()
@@ -1408,8 +1413,12 @@ def _salvar_abastecimento(db, aid=None):
 
 def _form_abast(ab):
     db = get_db()
-    for k in ("litros", "valor_total"):   # mantém o que foi digitado ao reexibir o formulário
+    for k in ("litros", "valor_total", "preco_litro"):   # mantém o que foi digitado ao reexibir o formulário
         ab[k] = to_float(ab.get(k))
+    if not ab.get("preco_litro") and ab.get("valor_total") and ab.get("litros"):   # registros antigos
+        ab["preco_litro"] = round(ab["valor_total"] / ab["litros"], 3)
+    if ab.get("preco_litro") and ab.get("litros"):
+        ab["valor_total"] = round(ab["litros"] * ab["preco_litro"], 2)
     veics = db.execute("SELECT v.id, v.prefixo, v.placa, v.km_atual, v.supervisor_id FROM veiculos v"
                        " WHERE v.status != 'Inativo' OR v.id = ? ORDER BY v.prefixo", (to_int(ab.get("veiculo_id")) or 0,)).fetchall()
     postos = [r[0] for r in db.execute("SELECT nome FROM fornecedores WHERE ativo = 1 AND tipo = 'Posto de combustível'"
