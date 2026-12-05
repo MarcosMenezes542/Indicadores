@@ -234,7 +234,10 @@ html[data-tema=escuro] .cad-ico,html[data-tema=escuro] .matriz th.destaque{backg
 html[data-tema=escuro] .cad-desc{color:var(--mut)}
 html[data-tema=escuro] .chave span{background:#444}
 html[data-tema=escuro] .gr-kpi .l,html[data-tema=escuro] .gr-delta span,html[data-tema=escuro] .pn-tit,html[data-tema=escuro] .gr-legenda{color:var(--mut)}
-html[data-tema=escuro] .gr-kpi.destaque{background:#000;border-color:var(--marca)}
+html[data-tema=escuro] .gr-kpi.destaque{background:linear-gradient(135deg,#ffa733 0%,#f7941d 55%,#e07f0c 100%);border-color:#f7941d;color:#141414;box-shadow:0 6px 18px rgba(247,148,29,.18)}
+html[data-tema=escuro] .gr-kpi.destaque .l,html[data-tema=escuro] .gr-kpi.destaque .mut,html[data-tema=escuro] .gr-kpi.destaque .gr-mini,html[data-tema=escuro] .gr-kpi.destaque .gr-delta span{color:#3b2508}
+html[data-tema=escuro] .gr-kpi.destaque .n{color:#111;font-weight:700}
+html[data-tema=escuro] .gr-kpi.destaque .gr-delta.bom{color:#065f1b}html[data-tema=escuro] .gr-kpi.destaque .gr-delta.ruim{color:#7f1d1d}
 html[data-tema=escuro] .gr-delta.bom{color:#4ade80}html[data-tema=escuro] .gr-delta.ruim{color:#f87171}
 html[data-tema=escuro] .gr-eixo{fill:var(--gr-txt)}html[data-tema=escuro] .gr-rot,html[data-tema=escuro] .gr-valor{fill:var(--gr-txt1)}
 html[data-tema=escuro] .gr-dica{background:#262626;border-color:#3a3a3a;color:var(--txt)}
