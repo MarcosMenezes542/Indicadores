@@ -86,7 +86,7 @@ const Graficos = (() => {
     const {topo, passo} = escala(Math.max(...totais));
     const y = v => m.t + ph - (v / topo) * ph;
     for (let v = 0; v <= topo + 1e-9; v += passo) {
-      el('line', {x1: m.l, x2: w - m.r, y1: y(v), y2: y(v), stroke: v === 0 ? EIXO : GRADE, 'stroke-width': 1}, svg);
+      el('line', {x1: m.l, x2: w - m.r, y1: y(v), y2: y(v), style: v === 0 ? 'stroke:var(--gr-eixo)' : 'stroke:var(--gr-grade)', 'stroke-width': 1}, svg);
       el('text', {x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'gr-eixo'}, svg, fmtCurto(v));
     }
     const banda = pw / n, bw = Math.min(24, banda * 0.6);
@@ -134,7 +134,7 @@ const Graficos = (() => {
     const totais = linhas.map(l => l.valores.reduce((s, v) => s + (v || 0), 0));
     const max = Math.max(...totais) || 1;
     const x = v => (v / max) * pw;
-    el('line', {x1: m.l, x2: m.l, y1: m.t, y2: H - m.b, stroke: EIXO, 'stroke-width': 1}, svg);
+    el('line', {x1: m.l, x2: m.l, y1: m.t, y2: H - m.b, style: 'stroke:var(--gr-eixo)', 'stroke-width': 1}, svg);
     const grupos = [];
     linhas.forEach((l, i) => {
       const cy = m.t + alt * i + alt / 2, bh = 20;
@@ -182,7 +182,7 @@ const Graficos = (() => {
     const x = i => n === 1 ? m.l + pw / 2 : m.l + (pw * i) / (n - 1);
     for (let k = 0; k <= 4; k++) {
       const v = lo + ((hi - lo) * k) / 4;
-      el('line', {x1: m.l, x2: w - m.r, y1: y(v), y2: y(v), stroke: k === 0 ? EIXO : GRADE, 'stroke-width': 1}, svg);
+      el('line', {x1: m.l, x2: w - m.r, y1: y(v), y2: y(v), style: k === 0 ? 'stroke:var(--gr-eixo)' : 'stroke:var(--gr-grade)', 'stroke-width': 1}, svg);
       el('text', {x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'gr-eixo'}, svg, fmt(v));
     }
     const passoRot = Math.ceil(n / Math.max(1, Math.floor(pw / 56)));
@@ -192,11 +192,11 @@ const Graficos = (() => {
     let d = '', caneta = false;
     vals.forEach((v, i) => { if (v == null) { caneta = false; return; } d += (caneta ? 'L' : 'M') + x(i) + ',' + y(v); caneta = true; });
     el('path', {d, fill: 'none', stroke: o.cor, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, svg);
-    vals.forEach((v, i) => { if (v != null && (n <= 12 || i === n - 1)) el('circle', {cx: x(i), cy: y(v), r: 4, fill: o.cor, stroke: '#fff', 'stroke-width': 2}, svg); });
+    vals.forEach((v, i) => { if (v != null && (n <= 12 || i === n - 1)) el('circle', {cx: x(i), cy: y(v), r: 4, fill: o.cor, style: 'stroke:var(--card)', 'stroke-width': 2}, svg); });
     const iu = vals.map((v, i) => v != null ? i : -1).filter(i => i >= 0).pop();
     el('text', {x: x(iu) + 8, y: y(vals[iu]) + 4, class: 'gr-valor'}, svg, fmt(vals[iu]));
-    const mira = el('line', {y1: m.t, y2: m.t + ph, stroke: EIXO, 'stroke-width': 1, visibility: 'hidden'}, svg);
-    const ponto = el('circle', {r: 5, fill: o.cor, stroke: '#fff', 'stroke-width': 2, visibility: 'hidden'}, svg);
+    const mira = el('line', {y1: m.t, y2: m.t + ph, style: 'stroke:var(--gr-eixo)', 'stroke-width': 1, visibility: 'hidden'}, svg);
+    const ponto = el('circle', {r: 5, fill: o.cor, style: 'stroke:var(--card)', 'stroke-width': 2, visibility: 'hidden'}, svg);
     const alvo = el('rect', {x: m.l - 10, y: m.t, width: pw + 20, height: ph, fill: 'transparent'}, svg);
     alvo.addEventListener('pointermove', ev => {
       const r = svg.getBoundingClientRect();

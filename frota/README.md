@@ -45,6 +45,12 @@ preventivas por veículo, check lists por mês e por veículo e itens com mais p
 **Filtros:** veículo, mês e tipo de manutenção (preventiva, corretiva ou um tipo de serviço específico).
 Visível apenas para perfis com a permissão de valores (administrador, por padrão).
 
+### Tema claro / escuro
+
+Botão **☾ Tema escuro / ☀ Tema claro** no menu lateral (no celular, o ícone ☀/☾ no topo). Os dois temas usam a
+paleta CMSeg (preto, grafite, laranja e branco), incluindo os gráficos. A escolha fica guardada no aparelho;
+a impressão sai sempre no fundo branco.
+
 ### Excluir registros e impressão
 
 - **Excluir (somente administrador):** botão 🗑 em check list (apaga também itens e fotos), manutenção,

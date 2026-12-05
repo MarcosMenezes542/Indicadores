@@ -28,7 +28,7 @@
 {% if ver_valores %}<td class="num">{{ l.custo_comb|moeda }}</td><td class="num">{{ l.custo_prev|moeda }}</td><td class="num">{{ l.custo_corr|moeda }}</td><td class="num">{{ l.custo_total|moeda }}</td>
 <td class="num">{{ l.custo_km|moeda if l.custo_km else '-' }}</td>{% endif %}</tr>
 {% else %}<tr><td colspan="{{ 10 if ver_valores else 5 }}" class="mut">Sem veículos.</td></tr>{% endfor %}
-<tr style="font-weight:700;background:#f8fafc"><td>Total</td><td></td><td></td><td class="num">{{ tot.rodado|km }}</td><td class="num">{{ tot.checklists }}</td>
+<tr class="total"><td>Total</td><td></td><td></td><td class="num">{{ tot.rodado|km }}</td><td class="num">{{ tot.checklists }}</td>
 {% if ver_valores %}<td class="num">{{ tot.custo_comb|moeda }}</td><td class="num">{{ tot.custo_prev|moeda }}</td><td class="num">{{ tot.custo_corr|moeda }}</td><td class="num">{{ tot.custo_total|moeda }}</td><td></td>{% endif %}</tr>
 </table></div>
 <p class="mut">KM rodado = maior leitura de odômetro no período − última leitura anterior ao período (check lists, abastecimentos e manutenções).</p>

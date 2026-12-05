@@ -1,5 +1,6 @@
 :root{--bg:#f3f4f6;--card:#fff;--txt:#1a1a1a;--mut:#6b7280;--brd:#e5e7eb;--pri:#f7941d;--pri2:#ffa733;--lnk:#b45309;--marca:#f7941d;
---ok:#15803d;--okbg:#dcfce7;--av:#b45309;--avbg:#fef3c7;--er:#b91c1c;--erbg:#fee2e2;--nav:#1a1a1a}
+--ok:#15803d;--okbg:#dcfce7;--av:#b45309;--avbg:#fef3c7;--er:#b91c1c;--erbg:#fee2e2;--nav:#1a1a1a;
+--gr-grade:#e7e7e7;--gr-eixo:#c2c2c2;--gr-txt:#666;--gr-txt1:#191919;--suave:#f8fafc;--campo:#fff;--rotulo:#334155;--btn2:#e5e7eb;--btn2h:#d1d5db;color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);font-size:15px;line-height:1.45}
 a{color:var(--lnk)}
@@ -210,3 +211,40 @@ input.calculado{background:#f1f5f9;font-weight:700;color:var(--txt);cursor:defau
 .pn-kpis .gr-kpi .n{white-space:nowrap}.pn-kpis .gr-kpi.destaque .n{font-size:26px}
 @media(min-width:760px){.pn-kpis .gr-kpi.destaque{grid-column:span 2}}
 .lateral nav>a:first-child{margin-top:6px}.lateral nav>a:first-child+.sec-tit{margin-top:16px}
+
+/* ===== Tema escuro (paleta CMSeg: preto, grafite, laranja e branco) ===== */
+.tema-btn{background:none;border:0;cursor:pointer;color:#9ca3af;padding:6px;border-radius:8px;display:flex}
+.tema-btn:hover{background:#2d2d2d;color:var(--marca)}
+.topo-cel .tema-btn{color:#e2e8f0;margin-left:auto}.topo-cel .tema-btn+.sair-cel{margin-left:6px}
+.tema-btn .ico-sol{display:none}html[data-tema=escuro] .tema-btn .ico-sol{display:block}html[data-tema=escuro] .tema-btn .ico-lua{display:none}
+html[data-tema=escuro]{--bg:#121212;--card:#1e1e1e;--txt:#ececec;--mut:#a3a3a3;--brd:#303030;--lnk:#ffa733;
+ --ok:#4ade80;--okbg:#12301e;--av:#fbbf24;--avbg:#33270d;--er:#f87171;--erbg:#3a1616;--nav:#0b0b0b;
+ --gr-grade:#2f2f2f;--gr-eixo:#4a4a4a;--gr-txt:#a3a3a3;--gr-txt1:#ececec;--suave:#252525;--campo:#161616;--rotulo:#cfcfcf;
+ --btn2:#2d2d2d;--btn2h:#3a3a3a;color-scheme:dark}
+html[data-tema=escuro] th,html[data-tema=escuro] tr.total,html[data-tema=escuro] .matriz tr.grupo td,html[data-tema=escuro] .perfil-info,
+html[data-tema=escuro] textarea[readonly],html[data-tema=escuro] .matriz thead .fixa,html[data-tema=escuro] .matriz tr.grupo .fixa{background:var(--suave)}
+html[data-tema=escuro] .btn.sec{background:var(--btn2);color:var(--txt)}html[data-tema=escuro] .btn.sec:hover{background:var(--btn2h)}
+html[data-tema=escuro] label{color:var(--rotulo)}
+html[data-tema=escuro] input,html[data-tema=escuro] select,html[data-tema=escuro] textarea{background:var(--campo);color:var(--txt);border-color:#3a3a3a}
+html[data-tema=escuro] input.calculado,html[data-tema=escuro] .gps-box,html[data-tema=escuro] .opcoes input:checked+label.o-na{background:var(--suave);color:var(--txt)}
+html[data-tema=escuro] .item,html[data-tema=escuro] .modal,html[data-tema=escuro] .matriz .fixa{background:var(--card)}
+html[data-tema=escuro] .seg input:checked+label{background:#3a2610;color:#ffb85c}
+html[data-tema=escuro] .tag.ne{background:#2d2d2d;color:#cfcfcf}html[data-tema=escuro] .tag.in,html[data-tema=escuro] .modal li.corretiva{background:#3a2610;color:#ffb85c}
+html[data-tema=escuro] .cad-ico,html[data-tema=escuro] .matriz th.destaque{background:#3a2610}
+html[data-tema=escuro] .cad-desc{color:var(--mut)}
+html[data-tema=escuro] .chave span{background:#444}
+html[data-tema=escuro] .gr-kpi .l,html[data-tema=escuro] .gr-delta span,html[data-tema=escuro] .pn-tit,html[data-tema=escuro] .gr-legenda{color:var(--mut)}
+html[data-tema=escuro] .gr-kpi.destaque{background:#000;border-color:var(--marca)}
+html[data-tema=escuro] .gr-delta.bom{color:#4ade80}html[data-tema=escuro] .gr-delta.ruim{color:#f87171}
+html[data-tema=escuro] .gr-eixo{fill:var(--gr-txt)}html[data-tema=escuro] .gr-rot,html[data-tema=escuro] .gr-valor{fill:var(--gr-txt1)}
+html[data-tema=escuro] .gr-dica{background:#262626;border-color:#3a3a3a;color:var(--txt)}
+html[data-tema=escuro] .gr-dica-tit,html[data-tema=escuro] .gr-dica-lin span:not(.gr-chave){color:var(--mut)}
+html[data-tema=escuro] .gr-dica-lin b{color:var(--txt)}html[data-tema=escuro] .gr-dica-rod{border-color:#3a3a3a}
+html[data-tema=escuro] .acesso-qr{background:#fff}
+@media print{html[data-tema=escuro]{--bg:#fff;--card:#fff;--txt:#1a1a1a;--mut:#555;--brd:#ddd;--suave:#f5f5f5;--gr-grade:#e7e7e7;--gr-eixo:#c2c2c2;--gr-txt:#666;--gr-txt1:#191919;--campo:#fff;--rotulo:#334155}}
+.lateral-tema{display:flex;align-items:center;gap:12px;margin:0 10px 8px;padding:9px 12px;border-radius:10px;border:1px solid #333;background:#222;color:#d1d5db;font:inherit;font-size:14px;cursor:pointer}
+.lateral-tema:hover{border-color:var(--marca);color:var(--marca)}
+.lateral-tema .ico-sol,.lateral-tema .t-sol{display:none}
+html[data-tema=escuro] .lateral-tema .ico-sol,html[data-tema=escuro] .lateral-tema .t-sol{display:inline}
+html[data-tema=escuro] .lateral-tema .ico-lua,html[data-tema=escuro] .lateral-tema .t-lua{display:none}
+.gr-kpi.destaque .n{white-space:nowrap}@media(min-width:760px){.gr-kpis .gr-kpi.destaque{grid-column:span 2}}
