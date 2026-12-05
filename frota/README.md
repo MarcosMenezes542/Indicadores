@@ -27,6 +27,24 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 - **Supervisor**: tudo do vigilante + veículos, manutenções, alertas e relatórios.
 - **Administrador**: tudo + cadastro de veículos, planos preventivos, usuários e configurações.
 
+## Endereços de acesso (links)
+
+O sistema roda no servidor da empresa, então os links dependem da instalação. Depois de instalado:
+
+| Quem | Aparelho | Endereço |
+|---|---|---|
+| Administrador | No próprio servidor | `http://localhost:5000` |
+| Administrador | Outro PC/tablet na rede da empresa | `http://IP-DO-SERVIDOR:5000` (ex.: `http://192.168.0.10:5000`) |
+| Administrador | PC/tablet fora da empresa | Endereço HTTPS do túnel (abaixo) |
+| Supervisores e vigilantes | **Somente celular**, de qualquer lugar | Endereço HTTPS do túnel: `https://frota.suaempresa.com.br` (Cloudflare) ou `https://servidor.xxxx.ts.net` (Tailscale) |
+
+O endereço HTTPS é criado ao configurar o túnel — veja [ACESSO_REMOTO.md](ACESSO_REMOTO.md).
+
+**Restrição por aparelho:** supervisores e vigilantes só conseguem entrar pelo **celular**; computador e tablet
+são bloqueados para eles e liberados apenas para administradores (pode ser desligado em Configurações).
+A identificação é feita pelo navegador do aparelho: impede o uso no dia a dia, mas não é uma barreira
+contra quem altera o navegador de propósito.
+
 ## Instalação no servidor/computador da empresa
 
 1. Instale o **Python 3.10 ou superior** (https://www.python.org/downloads/) — no Windows marque **"Add Python to PATH"**.

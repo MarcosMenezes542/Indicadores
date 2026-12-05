@@ -11,7 +11,7 @@
   <div class="campo"><label>Perfil</label><select name="perfil">{% for k, n in PERFIS.items() %}<option value="{{ k }}" {{ 'selected' if k=='vigilante' }}>{{ n }}</option>{% endfor %}</select></div>
 </div>
 <button class="btn">Criar usuário</button>
-<p class="mut">Vigilante: só faz e consulta os próprios check lists. Supervisor: check lists, manutenções, veículos e relatórios. Administrador: tudo, incluindo cadastros e configurações.</p>
+<p class="mut">Vigilante: só faz e consulta os próprios check lists. Supervisor: check lists, manutenções, veículos e relatórios. Administrador: tudo, incluindo cadastros e configurações. <b>Supervisores e vigilantes acessam somente pelo celular</b>; computador e tablet só para administradores (ajustável em Configurações).</p>
 </form>
 {% for u in lista %}<form method="post" id="u{{ u.id }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="editar"><input type="hidden" name="id" value="{{ u.id }}"></form>{% endfor %}
 <div class="tbl"><table>

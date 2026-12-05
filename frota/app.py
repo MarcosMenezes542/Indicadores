@@ -157,6 +157,7 @@ CONFIG_PADRAO = {
     "antecedencia_dias": "15",
     "itens_checklist": ITENS_CHECKLIST_PADRAO,
     "gps_obrigatorio": "0",
+    "somente_celular": "1",
 }
 
 SCHEMA = """
@@ -413,6 +414,32 @@ def calcular_alertas(veiculo_id=None):
 # --------------------------------------------------------------------------- #
 # Autenticação, perfis e CSRF
 # --------------------------------------------------------------------------- #
+# --------------------------------------------------------------------------- #
+# Restrição de dispositivo: computador/tablet só para administradores
+# --------------------------------------------------------------------------- #
+MSG_SOMENTE_CELULAR = ("Supervisores e vigilantes acessam o sistema somente pelo celular. "
+                       "Abra o endereço no navegador do seu celular. Se já estiver no celular, desative a opção "
+                       "\"Versão para computador\" (ou \"Site para desktop\") no menu do navegador.")
+
+
+def tipo_dispositivo(ua=None):
+    """Classifica o aparelho pelo navegador: 'celular', 'tablet' ou 'computador'."""
+    ua = (ua if ua is not None else request.headers.get("User-Agent", "")).lower()
+    if "ipad" in ua or "tablet" in ua or "kindle" in ua or "silk/" in ua:
+        return "tablet"
+    if "iphone" in ua or "ipod" in ua or "windows phone" in ua or "mobi" in ua:
+        return "celular"  # Android de celular sempre traz "Mobile" no navegador
+    if "android" in ua:
+        return "tablet"  # Android sem "Mobile" = tablet
+    return "computador"  # Windows, Mac (inclui iPad em modo computador), Linux
+
+
+def acesso_permitido_no_dispositivo(user):
+    if user["perfil"] == "admin" or cfg("somente_celular") != "1":
+        return True
+    return tipo_dispositivo() == "celular"
+
+
 @app.before_request
 def carregar_usuario():
     g.user = None
@@ -421,6 +448,11 @@ def carregar_usuario():
         g.user = get_db().execute("SELECT * FROM usuarios WHERE id = ? AND ativo = 1", (uid,)).fetchone()
         if g.user is None:
             session.clear()
+        elif not acesso_permitido_no_dispositivo(g.user) and request.endpoint not in ("static", "logout", "manifest"):
+            session.clear()
+            g.user = None
+            return render_template("erro.html", titulo="Acesso somente pelo celular",
+                                   msg=MSG_SOMENTE_CELULAR), 403
     if request.method == "POST":
         token = request.form.get("_csrf") or request.headers.get("X-CSRF")
         if not token or token != session.get("csrf"):
@@ -496,6 +528,10 @@ def login():
         u = get_db().execute("SELECT * FROM usuarios WHERE login = ? AND ativo = 1", (login_,)).fetchone()
         if u and check_password_hash(u["senha_hash"], request.form.get("senha", "")):
             limpar_falhas(login_)
+            if not acesso_permitido_no_dispositivo(u):
+                app.logger.warning("Login de '%s' recusado: dispositivo %s", login_, tipo_dispositivo())
+                flash(MSG_SOMENTE_CELULAR, "erro")
+                return render_template("login.html")
             csrf = session.get("csrf")
             session.clear()
             session.permanent = True
@@ -1106,6 +1142,8 @@ def configuracoes():
                 db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES (?, ?)", (k, request.form[k].strip()))
         db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES ('gps_obrigatorio', ?)",
                    ("1" if request.form.get("gps_obrigatorio") else "0",))
+        db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES ('somente_celular', ?)",
+                   ("1" if request.form.get("somente_celular") else "0",))
         db.commit()
         flash("Configurações salvas.", "ok")
         return redirect(url_for("configuracoes"))

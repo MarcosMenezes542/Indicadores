@@ -10,6 +10,8 @@
 </div>
 <div class="campo"><label style="font-weight:400"><input type="checkbox" name="gps_obrigatorio" value="1" {{ 'checked' if c.gps_obrigatorio == '1' }}>
   <b>Exigir localização (GPS) para enviar o check list</b> — funciona apenas pelo endereço HTTPS (túnel). Desmarcado: a localização é registrada quando disponível, sem impedir o envio.</label></div>
+<div class="campo"><label style="font-weight:400"><input type="checkbox" name="somente_celular" value="1" {{ 'checked' if c.somente_celular == '1' }}>
+  <b>Supervisores e vigilantes só podem acessar pelo celular</b> — computador e tablet ficam liberados apenas para administradores.</label></div>
 <div class="campo"><label>Itens do check list (um por linha)</label><textarea name="itens_checklist" rows="16">{{ c.itens_checklist }}</textarea></div>
 <button class="btn">Salvar configurações</button>
 </form>
