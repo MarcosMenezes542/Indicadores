@@ -17,6 +17,9 @@ Vantagens:
 **Os dados continuam armazenados somente no servidor da empresa.** O serviço de túnel apenas transporta a conexão;
 não guarda banco de dados, fotos nem relatórios.
 
+> **Mais fácil:** o `INSTALAR.bat` faz a Opção B (Tailscale) automaticamente no passo 6. Os passos abaixo
+> são para quem preferir configurar manualmente.
+
 Escolha **uma** das opções abaixo. Diferença importante sobre privacidade:
 
 | | Tailscale Funnel | Cloudflare Tunnel |
@@ -71,8 +74,7 @@ Para conferir: `tailscale funnel status`. Para desligar: `tailscale funnel --htt
 ## Depois de configurar o túnel
 
 1. **Deixe o servidor sempre ligado** (desative suspensão/hibernação nas opções de energia do Windows).
-2. Faça o sistema iniciar sozinho: rode `iniciar_windows.bat` uma vez e depois
-   `instalar_inicio_automatico_windows.bat` **como administrador**.
+2. O `INSTALAR.bat` já deixa o sistema iniciando sozinho e, no passo 6, configura o Tailscale automaticamente.
 3. Teste do celular **com o Wi-Fi desligado** (só 4G): abra o endereço HTTPS e faça login.
 4. Envie o endereço aos supervisores e vigilantes e peça para tocarem em **⋮ → Adicionar à tela inicial**.
 

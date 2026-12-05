@@ -66,18 +66,32 @@ são bloqueados para eles e liberados apenas para administradores (pode ser desl
 A identificação é feita pelo navegador do aparelho: impede o uso no dia a dia, mas não é uma barreira
 contra quem altera o navegador de propósito.
 
-## Instalação no servidor/computador da empresa
+## Instalação no servidor (Windows 10/11) — automática
 
-1. Instale o **Python 3.10 ou superior** (https://www.python.org/downloads/) — no Windows marque **"Add Python to PATH"**.
-2. Copie a pasta `frota` para o computador que será o servidor (ex.: `C:\Frota`).
-3. Dê dois cliques em **`iniciar_windows.bat`** (Linux: `./iniciar_linux.sh`).
-   Na primeira vez ele instala as dependências (precisa de internet só nesse momento).
-4. A janela mostrará os endereços, por exemplo:
-   ```
-   Neste computador:  http://localhost:5000
-   Nos celulares (mesma rede Wi-Fi):  http://192.168.0.10:5000
-   ```
-5. Primeiro acesso: usuário **`admin`**, senha **`admin123`** — o sistema obriga a trocar a senha.
+1. Baixe o sistema e **descompacte** o ZIP. (Se o Windows avisar sobre arquivo da internet, clique com o botão direito
+   no ZIP → Propriedades → marque **Desbloquear** → OK, antes de descompactar.)
+2. Abra a pasta `frota` e dê **dois cliques em `INSTALAR.bat`**. Aceite a permissão de administrador.
+3. Responda às poucas perguntas (todas têm resposta padrão — basta ENTER). O instalador faz sozinho:
+
+| Etapa | O que faz |
+|---|---|
+| 1. Cópia | Instala em `C:\CMSegFrota` (fora do OneDrive, para os dados não irem à nuvem) |
+| 2. Python | Instala o Python 3.12 se não houver |
+| 3. Componentes | Instala Flask/Waitress |
+| 4. Backup | Se houver um 2º disco, oferece guardar os backups nele |
+| 5. Servidor | Firewall, desativa suspensão na tomada, **inicia junto com o Windows** (mesmo sem ninguém logado) e reinicia sozinho se cair |
+| 6. Celulares | Instala o Tailscale e cria o **link HTTPS** dos celulares (você só faz o login na conta) |
+| 7. Atalhos | Atalho **"CMSeg Frota"** e arquivo **"CMSeg Frota - Links.txt"** com todos os endereços na Área de Trabalho |
+
+4. Ao final o navegador abre o sistema. Primeiro acesso: usuário **`admin`**, senha **`admin123`** (o sistema obriga a trocar).
+
+**Atualizar o sistema:** baixe a nova versão e rode o `INSTALAR.bat` dela — os dados e configurações são mantidos.
+**Trocar de máquina:** instale na nova máquina e copie a pasta `C:\CMSegFrota\dados` da antiga (com o sistema parado).
+**Desinstalar:** `DESINSTALAR.bat` (mantém os dados, a menos que você digite APAGAR).
+**Registro de funcionamento:** `C:\CMSegFrota\dados\sistema.log` · Registro da instalação: `%TEMP%\cmseg_frota_instalacao.log`.
+
+### Instalação manual (alternativa / Linux)
+`iniciar_windows.bat` (ou `./iniciar_linux.sh`) liga o sistema sem instalar como serviço — útil para um teste rápido.
 
 ### Acesso na rede local da empresa
 - Quem estiver na **mesma rede (Wi-Fi) do servidor** pode abrir `http://IP-DO-SERVIDOR:5000`.
@@ -94,8 +108,8 @@ Supervisores e vigilantes em outros locais acessam por um **endereço HTTPS fixo
 **Passo a passo completo em [ACESSO_REMOTO.md](ACESSO_REMOTO.md).**
 
 ### Iniciar automaticamente com o Windows
-Depois de rodar `iniciar_windows.bat` uma vez, execute `instalar_inicio_automatico_windows.bat` **como administrador**:
-o sistema passa a iniciar sozinho quando o servidor ligar, mesmo sem ninguém logado.
+Já configurado pelo `INSTALAR.bat`: o sistema inicia sozinho quando o servidor liga, mesmo sem ninguém logado,
+e é reiniciado automaticamente se parar.
 
 ## Configurações úteis
 Em **Configurações** (admin):
