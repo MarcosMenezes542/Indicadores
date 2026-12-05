@@ -21,13 +21,14 @@ import uuid
 from datetime import date, datetime, timedelta
 from functools import wraps
 
-from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
+from flask import (Flask, abort, flash, g, jsonify, make_response, redirect, render_template,
                    request, send_file, send_from_directory, session, url_for)
+from markupsafe import Markup
 from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "2.2.4"
+VERSAO = "2.3.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -45,6 +46,25 @@ def _ler_configuracao_local():
 
 
 _ler_configuracao_local()
+
+
+def _ler_edicao():
+    """Edição do sistema: "cmseg" (instalação da CMSeg) ou "clientes" (marca de cada cliente, com assistente inicial).
+    Definida pelo instalador no arquivo edicao.txt (ao lado do app.py) ou pela variável FROTA_EDICAO."""
+    e = os.environ.get("FROTA_EDICAO", "")
+    caminho = os.path.join(BASE_DIR, "edicao.txt")
+    if not e and os.path.exists(caminho):
+        with open(caminho, encoding="utf-8-sig") as f:
+            e = f.read().strip()
+    return "clientes" if e.lower() == "clientes" else "cmseg"
+
+
+EDICAO = _ler_edicao()
+CLIENTES = EDICAO == "clientes"
+PRODUTO = "Sistema de Frota" if CLIENTES else "CMSeg Frota"
+PREFIXO_ARQ = "Sistema-Frota" if CLIENTES else "CMSeg-Frota"   # nomes de arquivos/pastas gerados
+PORTA_PADRAO = "5001" if CLIENTES else "5000"
+FUNNEL_PORTA = 8443 if CLIENTES else 443                        # porta do link HTTPS dos celulares
 DATA_DIR = os.environ.get("FROTA_DADOS", os.path.join(BASE_DIR, "dados"))
 DB_PATH = os.path.join(DATA_DIR, "frota.db")
 UPLOAD_DIR = os.path.join(DATA_DIR, "fotos")
@@ -213,7 +233,7 @@ PLANOS_PADRAO = [
 ]
 
 CONFIG_PADRAO = {
-    "empresa": "CMSeg",
+    "empresa": "" if CLIENTES else "CMSeg",
     "antecedencia_km": "300",
     "antecedencia_dias": "15",
     "itens_checklist": ITENS_CHECKLIST_PADRAO,
@@ -425,7 +445,8 @@ def init_db():
                        (f"perm_{pf}_computador", "1" if livre else "0"))
     for k, v in CONFIG_PADRAO.items():
         db.execute("INSERT OR IGNORE INTO config (chave, valor) VALUES (?, ?)", (k, v))
-    db.execute("UPDATE config SET valor = 'CMSeg' WHERE chave = 'empresa' AND valor = 'Minha Empresa'")
+    if not CLIENTES:
+        db.execute("UPDATE config SET valor = 'CMSeg' WHERE chave = 'empresa' AND valor = 'Minha Empresa'")
     # Versão 1.4: perfis cadastráveis. Cria os perfis do sistema mantendo as permissões já configuradas.
     if not db.execute("SELECT 1 FROM perfis LIMIT 1").fetchone():
         conf = {r[0]: r[1] for r in db.execute("SELECT chave, valor FROM config WHERE chave LIKE 'perm_%'")}
@@ -703,7 +724,8 @@ def contexto():
     return {
         "csrf": session["csrf"], "user": g.get("user"), "PERFIS": perfis_dict() if g.get("user") else {}, "pode": pode,
         "ver_valores": pode("valores"),
-        "VERSAO": VERSAO, "empresa": cfg("empresa"), "mapa_externo": cfg("mapa_externo") == "1", "agora_ano": date.today().year, "agora_txt": datetime.now().strftime("%d/%m/%Y %H:%M"), "STATUS_GPS": STATUS_GPS, "link_mapa": link_mapa,
+        "VERSAO": VERSAO, "empresa": cfg("empresa") or (identidade()["nome"] if CLIENTES else ""),
+        "ident": identidade(), "CLIENTES": CLIENTES, "PRODUTO": PRODUTO, "PREFIXO_ARQ": PREFIXO_ARQ, "mapa_externo": cfg("mapa_externo") == "1", "agora_ano": date.today().year, "agora_txt": datetime.now().strftime("%d/%m/%Y %H:%M"), "STATUS_GPS": STATUS_GPS, "link_mapa": link_mapa,
     }
 
 
@@ -2367,7 +2389,7 @@ def _detectar_link_tailscale():
         funil = subprocess.run([exe, "funnel", "status"], capture_output=True, timeout=4, **flags).stdout.decode(errors="replace")
         nome = (st.get("Self") or {}).get("DNSName", "").rstrip(".")
         if nome and "https://" in funil:
-            return "https://" + nome
+            return "https://" + nome + (f":{FUNNEL_PORTA}" if FUNNEL_PORTA != 443 else "")
     except (OSError, ValueError, subprocess.SubprocessError):
         pass
     return None
@@ -2393,7 +2415,7 @@ def link_celular():
         return manual, "definido manualmente"
     host = request.host.split(":")[0] if request else ""
     if host.endswith(".ts.net"):
-        return "https://" + host, "detectado automaticamente"
+        return "https://" + (request.host if CLIENTES else host), "detectado automaticamente"
     if time.time() - _link_cache["t"] > 300:
         _link_cache.update(t=time.time(), v=_detectar_link_tailscale() or _link_do_arquivo())
     return (_link_cache["v"], "detectado automaticamente") if _link_cache["v"] else (None, None)
@@ -2417,7 +2439,7 @@ def _numero_whatsapp(tel):
 
 
 def mensagem_acesso(link, nome=None, login_=None, senha=None):
-    linhas = [f"*{cfg('empresa') or 'CMSeg'} Frota – acesso pelo celular*", ""]
+    linhas = [f"*{identidade()['nome'] if CLIENTES else (cfg('empresa') or 'CMSeg') + ' Frota'} – acesso pelo celular*", ""]
     if nome:
         linhas.append(f"Olá, {nome.split(' ')[0]}!")
     linhas += [f"1. Abra este link no Chrome (Android) ou Safari (iPhone): {link or '(link ainda não configurado)'}"]
@@ -2430,7 +2452,7 @@ def mensagem_acesso(link, nome=None, login_=None, senha=None):
     linhas += ["3. Crie o atalho na tela inicial: Android → menu ⋮ → \"Adicionar à tela inicial\"; "
                "iPhone → Compartilhar → \"Adicionar à Tela de Início\".",
                "4. Quando o celular perguntar, permita a localização (GPS do check list).",
-               "", "Use o ícone CMSeg Frota para fazer o check list da VTR e registrar abastecimentos."]
+               "", f"Use o ícone {identidade()['nome'] if CLIENTES else 'CMSeg Frota'} para fazer o check list da VTR e registrar abastecimentos."]
     return "\n".join(linhas)
 
 
@@ -2628,7 +2650,7 @@ def backup_destino():
 # Backup: banco + fotos, no servidor e numa cópia extra em outro disco/HD externo/pendrive
 # --------------------------------------------------------------------------- #
 MANTER_BACKUPS = 60
-PASTA_EXTRA = "CMSeg-Frota-Backup"   # criada dentro do disco/pasta escolhido para a cópia extra
+PASTA_EXTRA = f"{PREFIXO_ARQ}-Backup"   # criada dentro do disco/pasta escolhido para a cópia extra
 _backup_lock = threading.Lock()
 
 
@@ -2736,7 +2758,7 @@ def fazer_backup():
                     _limpar_antigos(extra)
                     _espelhar_fotos(extra)
                     with open(os.path.join(extra, "LEIA-ME.txt"), "w", encoding="utf-8") as f:
-                        f.write("Cópia de segurança do CMSeg Frota.\n"
+                        f.write(f"Cópia de segurança do {PRODUTO}.\n"
                                 "frota_AAAAMMDD_HHMMSS.db = banco de dados naquela data/hora; fotos = fotos dos check lists.\n"
                                 "Para restaurar: veja Cadastros e configurações > Configurações e backup.\n")
                 except OSError as e:
@@ -2805,7 +2827,7 @@ def backup_exportar():
             return volta
     except OSError:
         pass
-    alvo = os.path.join(pasta, f"CMSeg-Frota-Backup-Exportado-{datetime.now():%Y%m%d_%H%M}")
+    alvo = os.path.join(pasta, f"{PREFIXO_ARQ}-Backup-Exportado-{datetime.now():%Y%m%d_%H%M}")
     try:
         with _backup_lock:
             os.makedirs(alvo, exist_ok=True)
@@ -2818,16 +2840,16 @@ def backup_exportar():
                 shutil.copytree(fotos, os.path.join(alvo, "fotos"), dirs_exist_ok=True)
                 qtd_fotos = len(os.listdir(fotos))
             with open(os.path.join(alvo, "LEIA-ME.txt"), "w", encoding="utf-8") as f:
-                f.write(f"Exportação dos backups do CMSeg Frota em {datetime.now():%d/%m/%Y %H:%M}.\n\n"
+                f.write(f"Exportação dos backups do {PRODUTO} em {datetime.now():%d/%m/%Y %H:%M}.\n\n"
                         f"- {len(bancos)} cópias do banco de dados (frota_AAAAMMDD_HHMMSS.db = dados naquela data/hora).\n"
                         f"  A mais recente é {bancos[0] if bancos else '-'}.\n"
                         f"- Pasta fotos: {qtd_fotos} fotos dos check lists.\n\n"
-                        "Para restaurar em um servidor com o CMSeg Frota instalado:\n"
-                        "1. Menu Iniciar > CMSeg Frota > Parar o sistema.\n"
+                        f"Para restaurar em um servidor com o {PRODUTO} instalado:\n"
+                        f"1. Menu Iniciar > {PRODUTO} > Parar o sistema.\n"
                         f"2. Copie o .db desejado para {os.path.dirname(DB_PATH)} com o nome frota.db\n"
                         "   (renomeie antes o frota.db atual para frota-antigo.db).\n"
                         f"3. Copie o conteúdo da pasta fotos para {UPLOAD_DIR}.\n"
-                        "4. Menu Iniciar > CMSeg Frota > Iniciar o sistema.\n")
+                        f"4. Menu Iniciar > {PRODUTO} > Iniciar o sistema.\n")
     except OSError as e:
         flash(f"Falha ao exportar para {pasta}: {e.strerror or e}. Verifique se o pendrive/HD continua conectado.", "erro")
         return volta
@@ -2837,7 +2859,7 @@ def backup_exportar():
     return volta
 
 
-INSTALADOR_BASE = os.path.join(BASE_DIR, "CMSeg-Frota-Setup.exe")  # cópia guardada pelo próprio instalador
+INSTALADOR_BASE = os.path.join(BASE_DIR, f"{PREFIXO_ARQ}-Setup.exe")  # cópia guardada pelo próprio instalador
 
 
 @app.route("/backup/instalador", methods=["POST"])
@@ -2876,7 +2898,7 @@ def backup_instalador():
             return volta
     except OSError:
         pass
-    saida = os.path.join(pasta, f"CMSeg-Frota-Instalador-com-dados-{datetime.now():%Y%m%d_%H%M}.exe")
+    saida = os.path.join(pasta, f"{PREFIXO_ARQ}-Instalador-com-dados-{datetime.now():%Y%m%d_%H%M}.exe")
     meta = {"gerado_em": datetime.now().strftime("%d/%m/%Y %H:%M"), "origem": socket.gethostname(),
             "versao": VERSAO, "gerado_por": g.user["nome"]}
     try:
@@ -2988,10 +3010,317 @@ def apos(resp):
 
 
 # --------------------------------------------------------------------------- #
+# Identidade da empresa (edição "clientes"): nome, logo e cores de cada cliente.
+# Tudo fica no banco e na pasta dados/identidade deste computador.
+# --------------------------------------------------------------------------- #
+IDENT_DIR = os.path.join(DATA_DIR, "identidade")
+IDENT_CAMPOS = [  # (chave, rótulo, obrigatório, dica)
+    ("ident_razao", "Razão social", True, ""),
+    ("ident_nome", "Nome que aparece no sistema", True, "No menu, na tela de login e na aba do navegador"),
+    ("ident_cnpj", "CNPJ", False, ""),
+    ("ident_endereco", "Endereço", False, ""),
+    ("ident_telefone", "Telefone", False, ""),
+    ("ident_email", "E-mail", False, ""),
+]
+COR_PRI_PADRAO, COR_MENU_PADRAO = "#2563eb", "#1e293b"
+_RE_COR = re.compile(r"^#[0-9a-fA-F]{6}$")
+_TIPOS_IMG = {b"\x89PNG": "png", b"\xff\xd8\xff": "jpg"}
+
+
+def _rgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _hex(rgb):
+    return "#%02x%02x%02x" % tuple(max(0, min(255, round(c))) for c in rgb)
+
+
+def _misturar(h, outra, t):
+    a, b = _rgb(h), _rgb(outra)
+    return _hex([x + (y - x) * t for x, y in zip(a, b)])
+
+
+def _luminancia(h):
+    def canal(c):
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g_, b = (canal(c) for c in _rgb(h))
+    return 0.2126 * r + 0.7152 * g_ + 0.0722 * b
+
+
+def _texto_sobre(h):
+    """Cor de texto legível sobre o fundo h (branco ou quase preto)."""
+    lum = _luminancia(h)
+    return "#ffffff" if (1.05 / (lum + 0.05)) >= 3 else "#141414"  # branco sempre que for legível
+
+
+def _arquivo_ident(tipo):
+    for ext in ("png", "jpg"):
+        p = os.path.join(IDENT_DIR, f"{tipo}.{ext}")
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def identidade():
+    """Dados de marca usados nas telas. Na edição CMSeg, devolve a identidade fixa da CMSeg."""
+    if "ident" in g:
+        return g.ident
+    if not CLIENTES:
+        st = lambda f: url_for("static", filename=f)  # noqa: E731
+        g.ident = {"nome": "CMSeg Frota", "nome_html": Markup("CMSeg <b>Frota</b>"), "alt": "CMSeg",
+                   "emblema": st("emblema-cmseg.png"), "logo": st("logo-cmseg.png"), "impressao": st("marca-cmseg.png"),
+                   "favicon": st("favicon.png"), "apple": st("apple-touch-icon.png"), "rodape": "CMSeg Frota",
+                   "cor_menu": "#1a1a1a", "css": None, "dados": {}}
+        return g.ident
+    dados = {k: cfg(k) for k, *_ in IDENT_CAMPOS}
+    nome = dados["ident_nome"] or PRODUTO
+    partes = nome.rsplit(" ", 1)
+    nome_html = Markup("{} <b>{}</b>").format(partes[0], partes[1]) if len(partes) == 2 else Markup("<b>{}</b>").format(nome)
+    logo, icone = _arquivo_ident("logo"), _arquivo_ident("icone")
+    v = str(int(max([os.path.getmtime(p) for p in (logo, icone) if p] or [0])))
+    url_logo = url_for("identidade_arquivo", tipo="logo", v=v) if logo else None
+    url_icone = url_for("identidade_arquivo", tipo="icone", v=v) if icone else None
+    neutro = url_for("static", filename="neutro-icone.png")
+    cor_menu = cfg("ident_cor_menu") or COR_MENU_PADRAO
+    g.ident = {"nome": nome, "nome_html": nome_html, "alt": nome, "emblema": url_icone, "logo": url_logo,
+               "impressao": url_logo, "favicon": url_icone or neutro, "apple": url_icone or neutro,
+               "icone_192": url_icone or neutro, "icone_512": url_icone or url_for("static", filename="neutro-512.png"),
+               "rodape": PRODUTO, "cor_menu": cor_menu, "dados": dados,
+               "css": url_for("identidade_css", v=(cfg("ident_cor_pri") or "") + cor_menu)}
+    return g.ident
+
+
+@app.route("/identidade/<tipo>")
+def identidade_arquivo(tipo):
+    if not CLIENTES or tipo not in ("logo", "icone"):
+        abort(404)
+    p = _arquivo_ident(tipo)
+    if not p:
+        abort(404)
+    return send_from_directory(IDENT_DIR, os.path.basename(p))
+
+
+@app.route("/identidade.css")
+def identidade_css():
+    """Cores do cliente aplicadas por cima do style.css (temas claro e escuro)."""
+    if not CLIENTES:
+        abort(404)
+    pri = cfg("ident_cor_pri") or COR_PRI_PADRAO
+    menu = cfg("ident_cor_menu") or COR_MENU_PADRAO
+    txt_pri = _texto_sobre(pri)
+    claro_menu = _texto_sobre(menu) == "#141414"   # menu claro: texto escuro
+    nav2, nav3 = (_misturar(menu, "#000000", .08), _misturar(menu, "#000000", .14)) if claro_menu else \
+        (_misturar(menu, "#ffffff", .08), _misturar(menu, "#ffffff", .13))
+    txt_nav = "#1f2937" if claro_menu else "#d1d5db"
+    # Cor de destaque sobre o menu: a principal, ou uma versão mais clara/escura se ficar ilegível
+    destaque_nav = pri
+    for t in (.2, .35, .5, .65, .8):
+        lp, lm = _luminancia(destaque_nav), _luminancia(menu)
+        if (max(lp, lm) + .05) / (min(lp, lm) + .05) >= 4.5:
+            break
+        destaque_nav = _misturar(pri, "#000000" if claro_menu else "#ffffff", t)
+    lnk = _misturar(pri, "#000000", .3) if _luminancia(pri) > .2 else pri
+    css = f""":root{{--pri:{pri};--pri2:{_misturar(pri, '#ffffff', .18)};--marca:{destaque_nav};--lnk:{lnk};--nav:{menu}}}
+html[data-tema=escuro]{{--lnk:{_misturar(pri, '#ffffff', .35)};--nav:{_misturar(menu, '#000000', .45)}}}
+.btn,.btn.grande{{color:{txt_pri}}}.btn.sec{{color:#1a1a1a}}
+.lateral,.topo-cel{{color:{'#111' if claro_menu else '#fff'}}}
+.lateral .marca,.topo-cel .marca,.topo-cel .menu-btn,.topo-cel .sair-cel,.lateral-usu .quem{{color:{'#111' if claro_menu else '#fff'}}}
+.lateral .marca,.lateral-usu{{border-color:{nav3}}}
+.lateral nav a{{color:{txt_nav}}}
+.lateral nav a:hover{{background:{nav2};color:{'#000' if claro_menu else '#fff'}}}
+.lateral nav a.ativo,.lateral-usu a:hover,.lateral-usu a.ativo,.tema-btn:hover{{background:{nav3}}}
+.lateral-usu .avatar{{color:{_texto_sobre(destaque_nav)}}}
+.marca-logo{{background:#fff;border-radius:8px;padding:4px 8px;max-height:52px;max-width:190px;object-fit:contain}}
+.topo-cel .marca-logo{{max-height:38px;max-width:150px}}
+.gr-kpi.destaque .n{{color:{destaque_nav}}}
+html[data-tema=escuro] .gr-kpi.destaque{{background:linear-gradient(135deg,{_misturar(pri, '#ffffff', .15)} 0%,{pri} 55%,{_misturar(pri, '#000000', .12)} 100%);border-color:{pri};color:{txt_pri};box-shadow:none}}
+html[data-tema=escuro] .gr-kpi.destaque .n{{color:{txt_pri}}}
+html[data-tema=escuro] .gr-kpi.destaque .l,html[data-tema=escuro] .gr-kpi.destaque .mut,html[data-tema=escuro] .gr-kpi.destaque .gr-mini{{color:{txt_pri};opacity:.85}}
+html[data-tema=escuro] .seg input:checked+label,html[data-tema=escuro] .tag.in,html[data-tema=escuro] .cad-ico,html[data-tema=escuro] .matriz th.destaque{{background:{_misturar(pri, '#121212', .75)};color:{_misturar(pri, '#ffffff', .45)}}}
+.matriz th.destaque{{background:{_misturar(pri, '#ffffff', .9)}}}
+.so-impressao.cliente{{display:none}}
+@media print{{.so-impressao.cliente{{display:flex;align-items:center;gap:16px;width:100%}}.so-impressao.cliente img{{height:56px;width:auto;max-width:240px;object-fit:contain}}}}
+"""
+    resp = make_response(css)
+    resp.headers["Content-Type"] = "text/css; charset=utf-8"
+    return resp
+
+
+def _salvar_imagem_ident(arquivo, tipo):
+    """Valida (PNG/JPG até 2 MB) e grava o logo/ícone. Retorna mensagem de erro ou None."""
+    if not arquivo or not arquivo.filename:
+        return None
+    conteudo = arquivo.read(2 * 1024 * 1024 + 1)
+    if len(conteudo) > 2 * 1024 * 1024:
+        return "A imagem deve ter no máximo 2 MB."
+    ext = next((e for m, e in _TIPOS_IMG.items() if conteudo.startswith(m)), None)
+    if not ext:
+        return "Envie a imagem em PNG ou JPG."
+    os.makedirs(IDENT_DIR, exist_ok=True)
+    for e in ("png", "jpg"):
+        antigo = os.path.join(IDENT_DIR, f"{tipo}.{e}")
+        if os.path.exists(antigo):
+            os.remove(antigo)
+    with open(os.path.join(IDENT_DIR, f"{tipo}.{ext}"), "wb") as f:
+        f.write(conteudo)
+    return None
+
+
+def _ler_form_identidade(erros):
+    valores = {k: request.form.get(k, "").strip()[:200] for k, *_ in IDENT_CAMPOS}
+    for k, rot, obrig, _ in IDENT_CAMPOS:
+        if obrig and not valores[k]:
+            erros.append(f"Preencha: {rot}.")
+    for k in ("ident_cor_pri", "ident_cor_menu"):
+        cor = request.form.get(k, "").strip()
+        if not _RE_COR.match(cor):
+            erros.append("Cor inválida.")
+        valores[k] = cor.lower()
+    return valores
+
+
+def _requisicao_local():
+    """Só aceita pedidos feitos no próprio computador do sistema (nunca pelo túnel nem pela rede)."""
+    orig = request.environ.get("werkzeug.proxy_fix.orig", {})
+    bruto = orig.get("REMOTE_ADDR", request.environ.get("REMOTE_ADDR"))
+    host = (orig.get("HTTP_HOST") or request.environ.get("HTTP_HOST") or "").rsplit(":", 1)[0].lower()
+    # O túnel dos celulares (Tailscale) chega de 127.0.0.1, mas com o endereço .ts.net: por isso o Host também é conferido
+    return (bruto in ("127.0.0.1", "::1") and host in ("localhost", "127.0.0.1", "[::1]")
+            and not request.headers.get("X-Forwarded-For") and not request.headers.get("X-Forwarded-Host"))
+
+
+_assistente_ok = {"v": False}
+
+
+def assistente_pendente():
+    if not CLIENTES or _assistente_ok["v"]:
+        return False
+    if cfg("assistente_ok") == "1":
+        _assistente_ok["v"] = True
+        return False
+    return True
+
+
+@app.before_request
+def exigir_assistente():
+    if assistente_pendente() and request.endpoint not in (
+            "static", "assistente", "identidade_arquivo", "identidade_css", "manifest"):
+        return redirect(url_for("assistente"))
+
+
+@app.route("/configuracao-inicial", methods=["GET", "POST"])
+def assistente():
+    if not assistente_pendente():
+        return redirect(url_for("inicio"))
+    if not _requisicao_local():
+        return render_template("erro.html", titulo="Configuração inicial pendente",
+                               msg=f"Conclua a configuração inicial no computador onde o sistema foi instalado, "
+                                   f"abrindo http://localhost:{os.environ.get('FROTA_PORTA', PORTA_PADRAO)}"), 403
+    db = get_db()
+    erros = []
+    if request.method == "POST":
+        valores = _ler_form_identidade(erros)
+        adm_nome = request.form.get("adm_nome", "").strip()
+        adm_login = request.form.get("adm_login", "").strip().lower()
+        senha, senha2 = request.form.get("adm_senha", ""), request.form.get("adm_senha2", "")
+        km, dias = request.form.get("antecedencia_km", "300").strip(), request.form.get("antecedencia_dias", "15").strip()
+        adm = db.execute("SELECT * FROM usuarios WHERE perfil = 'admin' ORDER BY login = 'admin' DESC, id LIMIT 1").fetchone()
+        if not adm_nome:
+            erros.append("Preencha o nome do administrador.")
+        if not re.match(r"^[a-z0-9._-]{3,30}$", adm_login):
+            erros.append("Usuário do administrador: de 3 a 30 letras minúsculas, números, ponto ou traço (sem espaços).")
+        elif db.execute("SELECT 1 FROM usuarios WHERE login = ? AND id != ?", (adm_login, adm["id"] if adm else 0)).fetchone():
+            erros.append("Já existe um usuário com esse login.")
+        if len(senha) < 8:
+            erros.append("A senha do administrador deve ter pelo menos 8 caracteres.")
+        elif senha != senha2:
+            erros.append("A confirmação da senha não confere.")
+        elif senha.lower() in ("admin123", "12345678", "senha123", adm_login):
+            erros.append("Escolha uma senha mais segura.")
+        if not (km.isdigit() and 50 <= int(km) <= 5000) or not (dias.isdigit() and 1 <= int(dias) <= 90):
+            erros.append("Antecedência dos alertas inválida (50 a 5.000 km e 1 a 90 dias).")
+        if not request.files.get("logo") or not request.files["logo"].filename:
+            if not _arquivo_ident("logo"):
+                erros.append("Envie o logo da empresa.")
+        if not erros:
+            for campo in ("logo", "icone"):
+                erro = _salvar_imagem_ident(request.files.get(campo), campo)
+                if erro:
+                    erros.append(f"{'Logo' if campo == 'logo' else 'Ícone'}: {erro}")
+        if not erros:
+            for k, v in valores.items():
+                db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES (?, ?)", (k, v))
+            for k, v in (("empresa", valores["ident_nome"]), ("antecedencia_km", km), ("antecedencia_dias", dias),
+                         ("assistente_ok", "1")):
+                db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES (?, ?)", (k, v))
+            hash_ = generate_password_hash(senha)
+            if adm:
+                db.execute("UPDATE usuarios SET nome = ?, login = ?, senha_hash = ?, trocar_senha = 0, ativo = 1 WHERE id = ?",
+                           (adm_nome, adm_login, hash_, adm["id"]))
+                uid = adm["id"]
+            else:
+                uid = db.execute("INSERT INTO usuarios (nome, login, senha_hash, perfil) VALUES (?,?,?, 'admin')",
+                                 (adm_nome, adm_login, hash_)).lastrowid
+            db.commit()
+            _assistente_ok["v"] = True
+            session.clear()
+            session["uid"] = uid
+            session.permanent = True
+            flash(f"Tudo pronto! Bem-vindo(a) ao sistema da {valores['ident_nome']}.", "ok")
+            return redirect(url_for("inicio"))
+    f = request.form if request.method == "POST" else {}
+    return render_template("assistente.html", campos=IDENT_CAMPOS, f=f, erros=erros,
+                           cor_pri=f.get("ident_cor_pri") or COR_PRI_PADRAO, cor_menu=f.get("ident_cor_menu") or COR_MENU_PADRAO,
+                           km=f.get("antecedencia_km") or cfg("antecedencia_km") or "300",
+                           dias=f.get("antecedencia_dias") or cfg("antecedencia_dias") or "15",
+                           tem_logo=bool(_arquivo_ident("logo")))
+
+
+@app.route("/identidade-empresa", methods=["GET", "POST"])
+@login_required("admin")
+def identidade_editar():
+    if not CLIENTES:
+        abort(404)
+    erros = []
+    if request.method == "POST":
+        valores = _ler_form_identidade(erros)
+        if not erros:
+            for campo in ("logo", "icone"):
+                erro = _salvar_imagem_ident(request.files.get(campo), campo)
+                if erro:
+                    erros.append(f"{'Logo' if campo == 'logo' else 'Ícone'}: {erro}")
+        if request.form.get("remover_icone") and not erros:
+            p = _arquivo_ident("icone")
+            if p:
+                os.remove(p)
+        if not erros:
+            db = get_db()
+            for k, v in valores.items():
+                db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES (?, ?)", (k, v))
+            db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES ('empresa', ?)", (valores["ident_nome"],))
+            db.commit()
+            flash("Identidade da empresa salva.", "ok")
+            return redirect(url_for("identidade_editar"))
+        for e in erros:
+            flash(e, "erro")
+    i = identidade()
+    f = request.form if request.method == "POST" else {**i["dados"], "ident_cor_pri": cfg("ident_cor_pri") or COR_PRI_PADRAO,
+                                                         "ident_cor_menu": i["cor_menu"]}
+    return render_template("identidade.html", campos=IDENT_CAMPOS, f=f)
+
+
+# --------------------------------------------------------------------------- #
 # PWA (instalar no celular)
 # --------------------------------------------------------------------------- #
 @app.route("/manifest.webmanifest")
 def manifest():
+    if CLIENTES:
+        i = identidade()
+        return jsonify({"name": i["nome"], "short_name": i["nome"][:24], "start_url": "/", "display": "standalone",
+                        "background_color": "#ffffff", "theme_color": i["cor_menu"],
+                        "icons": [{"src": i["icone_192"], "sizes": "192x192", "type": "image/png"},
+                                  {"src": i["icone_512"], "sizes": "512x512", "type": "image/png"}]})
     return jsonify({
         "name": "CMSeg Frota", "short_name": "CMSeg Frota", "start_url": "/", "display": "standalone",
         "background_color": "#ffffff", "theme_color": "#1a1a1a",
@@ -3025,7 +3354,7 @@ init_db()
 if __name__ == "__main__":
     import socket
 
-    porta = int(os.environ.get("FROTA_PORTA", "5000"))
+    porta = int(os.environ.get("FROTA_PORTA", PORTA_PADRAO))
     host = os.environ.get("FROTA_HOST", "0.0.0.0")
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

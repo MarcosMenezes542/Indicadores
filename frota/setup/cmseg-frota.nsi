@@ -11,23 +11,45 @@ SetCompressor /SOLID lzma
 !include "FileFunc.nsh"
 !include "x64.nsh"
 
-!define APP       "CMSeg Frota"
 !ifndef VERSAO
   !define VERSAO  "1.0.0"
 !endif
-!define EMPRESA   "CMSeg"
-!define URL       "http://localhost:5000/"
-!define REGUNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\CMSegFrota"
+!ifdef CLIENTES
+  ; Edição para clientes (makensis -DCLIENTES): nome genérico, instala ao lado da CMSeg sem interferir
+  !define APP       "Sistema de Frota"
+  !define EMPRESA   "Sistema de Frota"
+  !define URL       "http://localhost:5001/"
+  !define REGUNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\SistemaFrota"
+  !define SETUPEXE  "Sistema-Frota-Setup.exe"
+  !define PASTA     "C:\SistemaFrota"
+  !define LOGINST   "sistema_frota_instalacao.log"
+  !define ICONE     "$INSTDIR\icone.ico"
+  !define PARAR_ARGS '-Porta 5001 -Tarefa "Sistema de Frota" -Pasta "$INSTDIR"'
+!else
+  !define APP       "CMSeg Frota"
+  !define EMPRESA   "CMSeg"
+  !define URL       "http://localhost:5000/"
+  !define REGUNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\CMSegFrota"
+  !define SETUPEXE  "CMSeg-Frota-Setup.exe"
+  !define PASTA     "C:\CMSegFrota"
+  !define LOGINST   "cmseg_frota_instalacao.log"
+  !define ICONE     "$INSTDIR\static\favicon.ico"
+  !define PARAR_ARGS ""
+!endif
 !define PS        '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass'
 
 Name "${APP}"
 Caption "${APP} ${VERSAO} - Instalação"
-OutFile "build\CMSeg-Frota-Setup.exe"
-InstallDir "C:\CMSegFrota"
+OutFile "build\${SETUPEXE}"
+InstallDir "${PASTA}"
 RequestExecutionLevel admin
 ShowInstDetails show
 ShowUninstDetails show
-BrandingText "CMSeg - A segurança que você precisa"
+!ifdef CLIENTES
+  BrandingText "${APP} ${VERSAO}"
+!else
+  BrandingText "CMSeg - A segurança que você precisa"
+!endif
 
 VIProductVersion "${VERSAO}.0"
 VIAddVersionKey /LANG=1046 "ProductName" "${APP}"
@@ -40,19 +62,33 @@ VIAddVersionKey /LANG=1046 "LegalCopyright" "${EMPRESA}"
 Var Navegador
 
 ; ---------------------------------------------------------------- Aparência
-!define MUI_ICON   "..\static\favicon.ico"
-!define MUI_UNICON "..\static\favicon.ico"
-!define MUI_WELCOMEFINISHPAGE_BITMAP   "lateral.bmp"
-!define MUI_UNWELCOMEFINISHPAGE_BITMAP "lateral.bmp"
+!ifdef CLIENTES
+  !define ARQ_ICO "neutro.ico"
+  !define ARQ_LATERAL "lateral-neutro.bmp"
+  !define ARQ_CABECALHO "cabecalho-neutro.bmp"
+!else
+  !define ARQ_ICO "..\static\favicon.ico"
+  !define ARQ_LATERAL "lateral.bmp"
+  !define ARQ_CABECALHO "cabecalho.bmp"
+!endif
+!define MUI_ICON   "${ARQ_ICO}"
+!define MUI_UNICON "${ARQ_ICO}"
+!define MUI_WELCOMEFINISHPAGE_BITMAP   "${ARQ_LATERAL}"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${ARQ_LATERAL}"
 !define MUI_HEADERIMAGE
 !define MUI_HEADERIMAGE_RIGHT
-!define MUI_HEADERIMAGE_BITMAP   "cabecalho.bmp"
-!define MUI_HEADERIMAGE_UNBITMAP "cabecalho.bmp"
+!define MUI_HEADERIMAGE_BITMAP   "${ARQ_CABECALHO}"
+!define MUI_HEADERIMAGE_UNBITMAP "${ARQ_CABECALHO}"
 !define MUI_ABORTWARNING
 !define MUI_ABORTWARNING_TEXT "Deseja cancelar a instalação do ${APP}?"
 
 !define MUI_WELCOMEPAGE_TITLE "Bem-vindo ao ${APP}"
-!define MUI_WELCOMEPAGE_TEXT "Este assistente vai instalar (ou atualizar) o sistema de controle de frota da CMSeg.$\r$\n$\r$\n\
+!ifdef CLIENTES
+  !define TXT_BEMVINDO "Este assistente vai instalar (ou atualizar) o sistema de controle de frota."
+!else
+  !define TXT_BEMVINDO "Este assistente vai instalar (ou atualizar) o sistema de controle de frota da CMSeg."
+!endif
+!define MUI_WELCOMEPAGE_TEXT "${TXT_BEMVINDO}$\r$\n$\r$\n\
 • Os dados ficam SOMENTE neste computador.$\r$\n\
 • Os dados já registrados são mantidos (é feito backup antes).$\r$\n\
 • O sistema passa a iniciar junto com o Windows.$\r$\n$\r$\n\
@@ -62,9 +98,15 @@ Mantenha a internet ligada durante a instalação.$\r$\n$\r$\nClique em Instalar
 !insertmacro MUI_PAGE_INSTFILES
 
 !define MUI_FINISHPAGE_TITLE "${APP} instalado!"
+!ifdef CLIENTES
+!define MUI_FINISHPAGE_TEXT "O sistema está funcionando e inicia sozinho junto com o Windows.$\r$\n$\r$\n\
+Primeiro acesso: abra o sistema NESTE computador. Um assistente pede o nome da empresa, o logo e as cores e cria o administrador.$\r$\n$\r$\n\
+Atalhos: Área de Trabalho e Menu Iniciar > ${APP}."
+!else
 !define MUI_FINISHPAGE_TEXT "O sistema está funcionando e inicia sozinho junto com o Windows.$\r$\n$\r$\n\
 Primeiro acesso: usuário admin / senha admin123$\r$\n(o sistema pede para criar uma senha nova).$\r$\n$\r$\n\
 Atalhos: Área de Trabalho e Menu Iniciar > CMSeg Frota."
+!endif
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir o ${APP}"
 !define MUI_FINISHPAGE_RUN_FUNCTION AbrirSistema
@@ -101,17 +143,17 @@ FunctionEnd
 ; Atalho que abre o sistema em janela própria (modo aplicativo do Edge/Chrome)
 !macro AtalhoSistema ARQUIVO
   ${If} $Navegador != ""
-    CreateShortCut "${ARQUIVO}.lnk" "$Navegador" "--app=${URL} --window-size=1300,860" "$INSTDIR\static\favicon.ico" 0 SW_SHOWNORMAL "" "Abrir o ${APP}"
+    CreateShortCut "${ARQUIVO}.lnk" "$Navegador" "--app=${URL} --window-size=1300,860" "${ICONE}" 0 SW_SHOWNORMAL "" "Abrir o ${APP}"
   ${Else}
     WriteINIStr "${ARQUIVO}.url" "InternetShortcut" "URL" "${URL}"
-    WriteINIStr "${ARQUIVO}.url" "InternetShortcut" "IconFile" "$INSTDIR\static\favicon.ico"
+    WriteINIStr "${ARQUIVO}.url" "InternetShortcut" "IconFile" "${ICONE}"
     WriteINIStr "${ARQUIVO}.url" "InternetShortcut" "IconIndex" "0"
   ${EndIf}
 !macroend
 
 !macro AtalhoScript ARQUIVO SCRIPT DESCRICAO
   CreateShortCut "${ARQUIVO}.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" \
-'-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\instalador\${SCRIPT}"' "$INSTDIR\static\favicon.ico" 0 SW_SHOWNORMAL "" "${DESCRICAO}"
+'-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\instalador\${SCRIPT}"' "${ICONE}" 0 SW_SHOWNORMAL "" "${DESCRICAO}"
 !macroend
 
 Function AbrirSistema
@@ -165,7 +207,7 @@ Function .onInit
 FunctionEnd
 
 ; ---------------------------------------------------------------- Instalação
-Section "CMSeg Frota" SecPrincipal
+Section "${APP}" SecPrincipal
   SectionIn RO
   SetShellVarContext all
   InitPluginsDir
@@ -174,7 +216,7 @@ Section "CMSeg Frota" SecPrincipal
   DetailPrint "Parando a versão em execução (se houver)..."
   SetOutPath "$PLUGINSDIR"
   File "..\instalador\parar.ps1"
-  nsExec::ExecToLog '${PS} -File "$PLUGINSDIR\parar.ps1"'
+  nsExec::ExecToLog '${PS} -File "$PLUGINSDIR\parar.ps1" ${PARAR_ARGS}'
   Pop $0
 
   DetailPrint "Copiando os arquivos do sistema..."
@@ -190,6 +232,15 @@ Section "CMSeg Frota" SecPrincipal
   SetOverwrite off
   File "..\configuracao.txt"
   SetOverwrite on
+!ifdef CLIENTES
+  ; Marca a edição para clientes (lida pelo app.py e pelos scripts) e o ícone neutro dos atalhos
+  FileOpen $0 "$INSTDIR\edicao.txt" w
+  FileWrite $0 "clientes"
+  FileClose $0
+  File /oname=icone.ico "neutro.ico"
+!else
+  Delete "$INSTDIR\edicao.txt"
+!endif
   SetOutPath "$INSTDIR\templates"
   File /r "..\templates\*.*"
   SetOutPath "$INSTDIR\static"
@@ -202,8 +253,8 @@ Section "CMSeg Frota" SecPrincipal
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
   ; Guarda uma cópia deste instalador: o sistema a usa para gerar o "instalador com os dados" (levar para outra máquina)
-  ${If} "$EXEPATH" != "$INSTDIR\CMSeg-Frota-Setup.exe"
-    CopyFiles /SILENT "$EXEPATH" "$INSTDIR\CMSeg-Frota-Setup.exe"
+  ${If} "$EXEPATH" != "$INSTDIR\${SETUPEXE}"
+    CopyFiles /SILENT "$EXEPATH" "$INSTDIR\${SETUPEXE}"
   ${EndIf}
 
   DetailPrint "Configurando o sistema (pode levar alguns minutos)..."
@@ -213,7 +264,7 @@ Section "CMSeg Frota" SecPrincipal
   ${If} $0 != 0
     MessageBox MB_ICONSTOP|MB_OK "Não foi possível concluir a configuração do ${APP}.$\r$\n$\r$\n\
 Nenhum dado foi apagado. Veja as mensagens na janela de instalação$\r$\n\
-e o registro em $TEMP\cmseg_frota_instalacao.log$\r$\n$\r$\n\
+e o registro em $TEMP\${LOGINST}$\r$\n$\r$\n\
 Depois de corrigir (ex.: conectar à internet), execute o instalador novamente." /SD IDOK
     Abort "Instalação não concluída."
   ${EndIf}
@@ -238,9 +289,9 @@ Depois de corrigir (ex.: conectar à internet), execute o instalador novamente."
   !insertmacro AtalhoScript "$SMPROGRAMS\${APP}\Diagnóstico" "diagnostico.ps1" "Verifica o funcionamento do sistema"
   !insertmacro AtalhoScript "$SMPROGRAMS\${APP}\Redefinir senha do administrador" "resetar_senha.ps1" "Volta a senha do admin para admin123"
   CreateShortCut "$SMPROGRAMS\${APP}\Parar o sistema.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" \
-'-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\instalador\parar_iniciar.ps1" -Acao parar' "$INSTDIR\static\favicon.ico" 0 SW_SHOWNORMAL "" "Para o sistema (para restaurar um backup)"
+'-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\instalador\parar_iniciar.ps1" -Acao parar' "${ICONE}" 0 SW_SHOWNORMAL "" "Para o sistema (para restaurar um backup)"
   CreateShortCut "$SMPROGRAMS\${APP}\Iniciar o sistema.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" \
-'-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\instalador\parar_iniciar.ps1" -Acao iniciar' "$INSTDIR\static\favicon.ico" 0 SW_SHOWNORMAL "" "Inicia o sistema novamente"
+'-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\instalador\parar_iniciar.ps1" -Acao iniciar' "${ICONE}" 0 SW_SHOWNORMAL "" "Inicia o sistema novamente"
   CreateShortCut "$SMPROGRAMS\${APP}\Endereços de acesso.lnk" "$WINDIR\notepad.exe" '"$INSTDIR\LINKS-DE-ACESSO.txt"' "$WINDIR\notepad.exe" 0
   CreateShortCut "$SMPROGRAMS\${APP}\Pasta de dados e backups.lnk" "$WINDIR\explorer.exe" '"$INSTDIR\dados"' "$WINDIR\explorer.exe" 0
   CreateShortCut "$SMPROGRAMS\${APP}\Desinstalar ${APP}.lnk" "$INSTDIR\Desinstalar.exe" "" "$INSTDIR\Desinstalar.exe" 0
@@ -249,7 +300,7 @@ Depois de corrigir (ex.: conectar à internet), execute o instalador novamente."
   WriteRegStr HKLM "${REGUNINST}" "DisplayName" "${APP}"
   WriteRegStr HKLM "${REGUNINST}" "DisplayVersion" "${VERSAO}"
   WriteRegStr HKLM "${REGUNINST}" "Publisher" "${EMPRESA}"
-  WriteRegStr HKLM "${REGUNINST}" "DisplayIcon" "$INSTDIR\static\favicon.ico"
+  WriteRegStr HKLM "${REGUNINST}" "DisplayIcon" "${ICONE}"
   WriteRegStr HKLM "${REGUNINST}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "${REGUNINST}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
   WriteRegStr HKLM "${REGUNINST}" "QuietUninstallString" '"$INSTDIR\Desinstalar.exe" /S'
@@ -283,7 +334,9 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\__pycache__"
   Delete "$INSTDIR\app.py"
   Delete "$INSTDIR\migracao.py"
-  Delete "$INSTDIR\CMSeg-Frota-Setup.exe"
+  Delete "$INSTDIR\${SETUPEXE}"
+  Delete "$INSTDIR\edicao.txt"
+  Delete "$INSTDIR\icone.ico"
   Delete "$INSTDIR\requirements.txt"
   Delete "$INSTDIR\LINKS-DE-ACESSO.txt"
   Delete "$INSTDIR\Desinstalar.exe"

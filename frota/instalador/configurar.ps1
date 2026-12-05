@@ -4,9 +4,10 @@ param([string]$Destino = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$Porta = 5000
-$NomeTarefa = 'CMSeg Frota'
-$LogInst = Join-Path $env:TEMP 'cmseg_frota_instalacao.log'
+. (Join-Path $PSScriptRoot 'edicao.ps1')
+$Porta = $Ed.Porta
+$NomeTarefa = $Ed.Tarefa
+$LogInst = Join-Path $env:TEMP $(if ($Ed.Clientes) { 'sistema_frota_instalacao.log' } else { 'cmseg_frota_instalacao.log' })
 Start-Transcript -Path $LogInst -Force | Out-Null
 
 function Falha($t) {
@@ -49,9 +50,11 @@ foreach ($f in 'INSTALAR.bat', 'DESINSTALAR.bat', 'DIAGNOSTICO.bat', 'RESETAR-SE
                'instalador\desinstalar.ps1', 'instalar_inicio_automatico_windows.bat') {
     Remove-Item (Join-Path $Destino $f) -Force -ErrorAction SilentlyContinue
 }
-$pub = [Environment]::GetFolderPath('CommonDesktopDirectory')
-Remove-Item (Join-Path $pub 'CMSeg Frota.url'), (Join-Path $pub 'CMSeg Frota - Links.txt') -ErrorAction SilentlyContinue
-Unregister-ScheduledTask -TaskName 'Sistema de Frotas' -Confirm:$false -ErrorAction SilentlyContinue
+if (-not $Ed.Clientes) {  # restos de versoes antigas do CMSeg Frota (a edicao para clientes nao mexe neles)
+    $pub = [Environment]::GetFolderPath('CommonDesktopDirectory')
+    Remove-Item (Join-Path $pub 'CMSeg Frota.url'), (Join-Path $pub 'CMSeg Frota - Links.txt') -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName 'Sistema de Frotas' -Confirm:$false -ErrorAction SilentlyContinue
+}
 
 # ---------------------------------------------------------------- Python
 Write-Output 'Verificando o Python...'
@@ -109,7 +112,7 @@ if ($cfgTexto -notmatch '(?m)^\s*FROTA_BACKUP\s*=\s*\S') {
         Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' -and "$($_.DriveLetter)" -ne $sistema -and $_.SizeRemaining -gt 2GB } |
         Sort-Object SizeRemaining -Descending | Select-Object -First 1
     if ($outro) {
-        $pastaBkp = "$($outro.DriveLetter):\Backups\CMSegFrota"
+        $pastaBkp = "$($outro.DriveLetter):\Backups\$($Ed.PastaBkp)"
         New-Item -ItemType Directory -Force -Path $pastaBkp | Out-Null
         Add-Content -Path $cfg -Value "`r`nFROTA_BACKUP=$pastaBkp" -Encoding UTF8
         Write-Output "Backups automaticos configurados no outro disco: $pastaBkp"
@@ -119,8 +122,8 @@ if ($cfgTexto -notmatch '(?m)^\s*FROTA_BACKUP\s*=\s*\S') {
 }
 
 # ---------------------------------------------------------------- Servidor
-if (-not (Get-NetFirewallRule -DisplayName 'CMSeg Frota' -ErrorAction SilentlyContinue)) {
-    New-NetFirewallRule -DisplayName 'CMSeg Frota' -Direction Inbound -Protocol TCP -LocalPort $Porta -Action Allow -Profile Private,Domain | Out-Null
+if (-not (Get-NetFirewallRule -DisplayName $Ed.App -ErrorAction SilentlyContinue)) {
+    New-NetFirewallRule -DisplayName $Ed.App -Direction Inbound -Protocol TCP -LocalPort $Porta -Action Allow -Profile Private,Domain | Out-Null
 }
 # Energia: nunca suspender (nem com a tampa fechada), na tomada e na bateria
 & (Join-Path $PSScriptRoot 'energia.ps1') -Silencioso
@@ -134,7 +137,7 @@ $usuario = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount
 $config = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
     -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Seconds 0)
 try {
-    Register-ScheduledTask -TaskName $NomeTarefa -Description 'Servidor do sistema CMSeg Frota' -Action $acao -Trigger $gatilho `
+    Register-ScheduledTask -TaskName $NomeTarefa -Description "Servidor do sistema $($Ed.App)" -Action $acao -Trigger $gatilho `
         -Principal $usuario -Settings $config -Force -ErrorAction Stop | Out-Null
     Start-ScheduledTask -TaskName $NomeTarefa -ErrorAction Stop
 } catch { Falha "Nao foi possivel configurar o inicio automatico: $($_.Exception.Message)" }

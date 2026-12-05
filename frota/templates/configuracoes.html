@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% block titulo %}Configurações{% endblock %}
 {% block conteudo %}
-<h1>Cadastros e configurações <span class="mut" style="font-size:14px;font-weight:400">CMSeg Frota · versão {{ VERSAO }}</span></h1>
+<h1>Cadastros e configurações <span class="mut" style="font-size:14px;font-weight:400">{{ PRODUTO }} · versão {{ VERSAO }}</span></h1>
 {% include '_abas_cadastro.html' %}
 <form method="post" class="card">
 <input type="hidden" name="_csrf" value="{{ csrf }}">
@@ -56,7 +56,7 @@ O sistema faz sozinho <b>1 backup completo por dia</b> (banco + fotos), guardand
 <div class="bk-exportar" id="exportar">
 <h3 style="margin-top:0">📤 Exportar backups para pendrive ou HD externo</h3>
 <p class="mut" style="margin-top:0">Copia <b>a pasta de backups inteira</b> (todas as cópias do banco + fotos) para o local escolhido,
-numa pasta nova <code>CMSeg-Frota-Backup-Exportado-AAAAMMDD_HHMM</code>. Antes de copiar, o sistema faz um backup novo, então a exportação sai com os dados de agora.
+numa pasta nova <code>{{ PREFIXO_ARQ }}-Backup-Exportado-AAAAMMDD_HHMM</code>. Antes de copiar, o sistema faz um backup novo, então a exportação sai com os dados de agora.
 Ideal para levar uma cópia para <b>fora da empresa</b> (cofre, outra unidade).</p>
 {% if discos %}<div class="bk-discos">{% for d in discos %}
   <button type="button" class="bk-disco" onclick="document.getElementById('exp-pasta').value='{{ d.raiz|replace('\\','\\\\') }}'">
@@ -72,7 +72,7 @@ Ideal para levar uma cópia para <b>fora da empresa</b> (cofre, outra unidade).<
 
 <div class="bk-exportar bk-migrar" id="migrar">
 <h3 style="margin-top:0">🚚 Levar o sistema para outra máquina</h3>
-<p class="mut" style="margin-top:0">Gera <b>um único arquivo</b> (<code>CMSeg-Frota-Instalador-com-dados-….exe</code>) com o sistema e <b>todos os dados</b>:
+<p class="mut" style="margin-top:0">Gera <b>um único arquivo</b> (<code>{{ PREFIXO_ARQ }}-Instalador-com-dados-….exe</code>) com o sistema e <b>todos os dados</b>:
 veículos, check lists, fotos, manutenções, abastecimentos, usuários e senhas. Na máquina nova é só executar esse arquivo:
 ele instala o sistema e pede a senha abaixo para restaurar os dados.</p>
 {% if migracao_ok %}
@@ -101,11 +101,11 @@ ele instala o sistema e pede a senha abaixo para restaurar os dados.</p>
 
 <details style="margin-top:10px"><summary><b>Como restaurar um backup</b></summary>
 <ol>
-  <li>Pare o sistema: Menu Iniciar → CMSeg Frota → <i>Parar o sistema</i>.</li>
+  <li>Pare o sistema: Menu Iniciar → {{ PRODUTO }} → <i>Parar o sistema</i>.</li>
   <li>Na pasta <code>{{ db_path|replace('frota.db', '') }}</code>, renomeie <code>frota.db</code> para <code>frota-antigo.db</code> (por segurança).</li>
   <li>Copie o backup desejado (ex.: <code>frota_20261205_103000.db</code>) para essa pasta e renomeie-o para <code>frota.db</code>.</li>
   <li>Copie o conteúdo da pasta <code>fotos</code> do backup para <code>{{ upload_dir }}</code>.</li>
-  <li>Inicie novamente: Menu Iniciar → CMSeg Frota → <i>Iniciar o sistema</i> (ou reinicie o computador).</li>
+  <li>Inicie novamente: Menu Iniciar → {{ PRODUTO }} → <i>Iniciar o sistema</i> (ou reinicie o computador).</li>
 </ol></details>
 
 <h3>Backups no servidor</h3>

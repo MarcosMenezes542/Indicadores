@@ -11,9 +11,10 @@ if (-not $adm) {
 }
 $ErrorActionPreference = 'Continue'
 if (-not $Silencioso) {
-    $Host.UI.RawUI.WindowTitle = 'CMSeg Frota'
+    . (Join-Path $PSScriptRoot 'edicao.ps1')
+    $Host.UI.RawUI.WindowTitle = $Ed.App
     Write-Host ''
-    Write-Host '=== CMSeg Frota - Manter ativo com a tampa fechada ===' -ForegroundColor Yellow
+    Write-Host "=== $($Ed.App) - Manter ativo com a tampa fechada ===" -ForegroundColor Yellow
 }
 
 # Aplica em todos os planos de energia (caso o plano seja trocado depois)

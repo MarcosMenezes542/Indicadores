@@ -175,6 +175,25 @@ Depois de instalado:
 **Gerar o instalador** (para desenvolvedores, em Linux com `makensis`): `setup/gerar_instalador.sh` →
 `setup/build/CMSeg-Frota-Setup.exe`.
 
+## Edição para clientes (Sistema de Frota — sem a marca CMSeg)
+
+Versão genérica para instalar em outras empresas. Cada cliente usa o seu próprio computador/servidor: os dados ficam
+**somente na máquina do cliente** (nada em nuvem ou hospedagem) e os dados de uma empresa nunca vão para outra.
+
+- Instalador: **`Sistema-Frota-Setup.exe`** → instala em `C:\SistemaFrota`, endereço **http://localhost:5001**
+  (a versão CMSeg continua em `C:\CMSegFrota`, porta 5000 — as duas podem ficar no mesmo computador sem interferir).
+- **Primeiro acesso (assistente):** ao abrir o sistema **no próprio computador** onde foi instalado, um assistente pede
+  os dados da empresa (razão social, nome, CNPJ, endereço, telefone, e-mail), o **logo**, o ícone (opcional), as **cores**
+  (sugeridas a partir do logo), cria o **administrador** (sem senha padrão) e define os alertas. Pelo celular ou pela
+  rede o assistente não abre — só no computador do sistema.
+- Depois: **Cadastros → 🏢 Identidade da empresa** para trocar logo, cores e dados (aparecem no menu, login,
+  cabeçalho das impressões, ícone do celular).
+- Rodapé e instalador mostram apenas **"Sistema de Frota"** (sem o nome CMSeg).
+- Link dos celulares (Tailscale Funnel) usa a porta **8443** (`https://computador.xxx.ts.net:8443`), para não
+  conflitar com a versão CMSeg.
+- Gerar: `setup/gerar_instalador.sh clientes` → `setup/build/Sistema-Frota-Setup.exe`. A pasta do sistema recebe o
+  arquivo `edicao.txt` com `clientes`, que ativa esta edição (para testes: variável `FROTA_EDICAO=clientes`).
+
 ### Execução manual (testes)
 `iniciar_windows.bat` (ou `./iniciar_linux.sh`) liga o sistema sem instalar como serviço.
 

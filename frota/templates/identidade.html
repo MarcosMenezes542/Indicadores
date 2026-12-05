@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% block titulo %}Identidade da empresa{% endblock %}
+{% block conteudo %}
+<h1>Cadastros e configurações</h1>
+{% include '_abas_cadastro.html' %}
+<style>.grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}@media(max-width:700px){.grid2{grid-template-columns:1fr}}</style>
+<form method="post" enctype="multipart/form-data" class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <h2 style="margin-top:0">🏢 Identidade da empresa</h2>
+  <p class="mut" style="margin-top:0">Nome, logo e cores que aparecem no sistema, nas impressões e no celular. Ficam guardados somente neste computador.</p>
+  <div class="grid2">{% for k, rot, obrig, dica in campos %}
+    <div class="campo"><label>{{ rot }}{{ ' *' if obrig }}</label><input name="{{ k }}" value="{{ f.get(k, '') }}" {{ 'required' if obrig }} maxlength="200">
+      {% if dica %}<small class="mut">{{ dica }}</small>{% endif %}</div>{% endfor %}
+  </div>
+  <h3>Logo e ícone</h3>
+  <div class="grid2">
+    <div class="campo"><label>Logo</label>
+      {% if ident.logo %}<img src="{{ ident.logo }}" alt="logo" style="display:block;max-width:260px;max-height:90px;background:#fff;border:1px solid var(--brd);border-radius:10px;padding:6px;margin-bottom:8px">{% endif %}
+      <input type="file" name="logo" accept="image/png,image/jpeg"><small class="mut">PNG ou JPG até 2 MB. Deixe em branco para manter o atual.</small></div>
+    <div class="campo"><label>Ícone quadrado (opcional)</label>
+      {% if ident.emblema %}<img src="{{ ident.emblema }}" alt="ícone" style="display:block;width:64px;height:64px;object-fit:contain;border:1px solid var(--brd);border-radius:10px;margin-bottom:8px">
+        <label style="font-weight:400"><input type="checkbox" name="remover_icone" value="1"> Remover ícone (o menu passa a mostrar o logo)</label>{% endif %}
+      <input type="file" name="icone" accept="image/png,image/jpeg"></div>
+  </div>
+  <h3>Cores</h3>
+  <div class="grid2">
+    <div class="campo"><label>Cor principal (botões e destaques)</label><input type="color" name="ident_cor_pri" value="{{ f.get('ident_cor_pri') }}" style="width:90px;height:44px;padding:2px"></div>
+    <div class="campo"><label>Cor do menu</label><input type="color" name="ident_cor_menu" value="{{ f.get('ident_cor_menu') }}" style="width:90px;height:44px;padding:2px"></div>
+  </div>
+  <button class="btn">Salvar identidade</button>
+</form>
+{% endblock %}

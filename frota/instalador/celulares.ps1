@@ -5,15 +5,16 @@ if (-not $adm) {
     Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
     exit
 }
-$Host.UI.RawUI.WindowTitle = 'CMSeg Frota'
+. (Join-Path $PSScriptRoot 'edicao.ps1')
+$Host.UI.RawUI.WindowTitle = $Ed.App
 $ErrorActionPreference = 'Continue'
 $Destino = Split-Path -Parent $PSScriptRoot
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$Porta = 5000
+$Porta = $Ed.Porta
 Clear-Host
 Write-Host '==============================================================' -ForegroundColor DarkYellow
-Write-Host '   CMSeg Frota - Acesso pelos celulares (4G / outras redes)' -ForegroundColor White
+Write-Host "   $($Ed.App) - Acesso pelos celulares (4G / outras redes)" -ForegroundColor White
 Write-Host '==============================================================' -ForegroundColor DarkYellow
 Write-Host '  Cria um endereço HTTPS seguro para supervisores e vigilantes.' -ForegroundColor Gray
 Write-Host '  Os dados continuam somente neste computador (criptografia ponta a ponta).' -ForegroundColor Gray
@@ -48,7 +49,7 @@ Write-Host ''
 Write-Host '  PASSO 2 - Ativando o endereço público HTTPS.' -ForegroundColor Cyan
 Write-Host '  Se aparecer um link para HABILITAR o Funnel/HTTPS, abra-o, clique em habilitar e volte.' -ForegroundColor Cyan
 Write-Host ''
-& $ts funnel --bg $Porta | Out-Host
+if ($Ed.Funnel -eq 443) { & $ts funnel --bg $Porta | Out-Host } else { & $ts funnel --bg "--https=$($Ed.Funnel)" $Porta | Out-Host }
 $link = & (Join-Path $PSScriptRoot 'links.ps1') -Destino $Destino
 Write-Host ''
 if ($link) {

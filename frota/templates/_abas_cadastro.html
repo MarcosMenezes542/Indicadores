@@ -8,5 +8,6 @@
   <a href="{{ url_for('tipos_manutencao') }}" class="{{ 'ativo' if ep=='tipos_manutencao' }}">Tipos de manutenção</a>
   <a href="{{ url_for('fornecedores') }}" class="{{ 'ativo' if ep=='fornecedores' }}">Oficinas e postos</a>
   <a href="{{ url_for('listas') }}" class="{{ 'ativo' if ep=='listas' }}">Combustíveis e check list</a>
+  {% if CLIENTES %}<a href="{{ url_for('identidade_editar') }}" class="{{ 'ativo' if ep=='identidade_editar' }}">🏢 Identidade da empresa</a>{% endif %}
   <a href="{{ url_for('configuracoes') }}" class="{{ 'ativo' if ep=='configuracoes' }}">⚙ Configurações e backup</a>
 </nav>

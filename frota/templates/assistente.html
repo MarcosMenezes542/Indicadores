@@ -1,0 +1,195 @@
+{% extends 'base.html' %}{% block titulo %}Configuração inicial{% endblock %}
+{% block conteudo %}
+<style>
+.as-wrap{max-width:860px;margin:8px auto}
+.as-top{display:flex;align-items:center;gap:12px;margin-bottom:18px}.as-top .sf{width:42px;height:42px;border-radius:10px;background:#1e293b;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px}
+.as-top b{font-size:19px}.as-top small{display:block;color:var(--mut)}
+.as-passos{display:flex;gap:6px;margin:0 0 16px;padding:0;list-style:none}
+.as-passos li{flex:1;font-size:12.5px;color:var(--mut);border-top:4px solid var(--brd);padding-top:8px;cursor:default}
+.as-passos li.feito{border-color:#15803d;color:#15803d}.as-passos li.atual{border-color:var(--ap,#2563eb);color:var(--txt);font-weight:700}
+.as-card{background:var(--card);border:1px solid var(--brd);border-radius:16px;padding:24px 26px}
+.as-card h2{margin:0 0 4px;font-size:21px}.as-card .intro{margin:0 0 18px;color:var(--mut)}
+.as-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}.as-grid .l2{grid-column:span 2}
+@media(max-width:700px){.as-grid{grid-template-columns:1fr}.as-grid .l2{grid-column:auto}.as-passos li{font-size:0}.as-passos li.atual{font-size:12px}}
+.as-rod{display:flex;justify-content:space-between;align-items:center;margin-top:20px;gap:10px}
+.as-btn-pri{background:var(--ap,#2563eb)!important;color:var(--apt,#fff)!important}
+.etapa{display:none}.etapa.ativa{display:block}.sem-js .etapa{display:block;margin-bottom:28px}
+.up{border:2px dashed #94a3b8;border-radius:14px;padding:16px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:var(--suave)}
+.up .ph{width:230px;height:84px;background:#fff;border-radius:10px;border:1px solid var(--brd);display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;overflow:hidden}
+.up .ph img{max-width:100%;max-height:100%;object-fit:contain}
+.up.up-ico .ph{width:84px}
+.cores{display:flex;gap:14px;flex-wrap:wrap}.cor{display:flex;align-items:flex-start;gap:12px;border:1px solid var(--brd);border-radius:12px;padding:12px;flex:1 1 260px}
+.cor input[type=color]{width:46px;height:46px;border:1px solid var(--brd);border-radius:10px;padding:2px;background:#fff;cursor:pointer;flex:none}
+.sug{display:flex;gap:7px;margin-top:8px;flex-wrap:wrap}.sug button{width:26px;height:26px;border-radius:7px;border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1;cursor:pointer;padding:0}
+.prev{display:grid;grid-template-columns:190px 1fr;border-radius:12px;overflow:hidden;border:1px solid var(--brd);min-height:170px;margin-top:6px}
+.prev .pl{padding:12px;font-size:12.5px;border-right:3px solid}.prev .pl .m{display:flex;gap:8px;align-items:center;font-weight:700;font-size:13px;margin-bottom:12px;min-height:30px}
+.prev .pl .m img{max-width:40px;max-height:36px;border-radius:6px}.prev .pl .m img.wide{max-width:160px;background:#fff;padding:3px 6px}
+.prev .pl div.i{padding:6px 8px;border-radius:6px;margin-bottom:3px;opacity:.85}.prev .pl div.i.a{font-weight:700;opacity:1}
+.prev .pr{background:#f3f4f6;padding:12px}.prev .k{background:#fff;border-radius:8px;padding:8px 10px;display:inline-block;margin:0 6px 6px 0;font-size:11px;color:#64748b}
+.prev .k b{display:block;font-size:16px;color:#111}.prev .bt{display:inline-block;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:700}
+.resumo{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;font-size:14px;margin:0}.resumo dt{color:var(--mut)}.resumo dd{margin:0;font-weight:600;word-break:break-word}
+.chip{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;border:1px solid rgba(0,0,0,.15)}
+</style>
+<div class="as-wrap">
+<div class="as-top"><div class="sf">🚚</div><div><b>{{ PRODUTO }}</b><small>Assistente de primeira configuração</small></div></div>
+{% for e in erros %}<div class="flash erro">{{ e }}</div>{% endfor %}
+<ol class="as-passos" id="passos">{% for p in ['Empresa','Logo e cores','Administrador','Alertas e ajustes','Concluir'] %}<li>{{ loop.index }}. {{ p }}</li>{% endfor %}</ol>
+<form method="post" enctype="multipart/form-data" id="form-as" class="as-card sem-js" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+
+<section class="etapa" data-n="0">
+  <h2>Dados da empresa</h2><p class="intro">Essas informações aparecem no sistema, nas impressões e nos relatórios. Ficam guardadas <b>somente neste computador</b>.</p>
+  <div class="as-grid">{% for k, rot, obrig, dica in campos %}
+    <div class="campo {{ 'l2' if k in ('ident_razao','ident_endereco') }}"><label>{{ rot }}{{ ' *' if obrig }}</label>
+      <input name="{{ k }}" value="{{ f.get(k, '') }}" {{ 'required' if obrig }} maxlength="200"
+        {% if k=='ident_cnpj' %}placeholder="00.000.000/0000-00" inputmode="numeric"{% elif k=='ident_email' %}type="email"{% elif k=='ident_telefone' %}inputmode="tel"{% endif %}>
+      {% if dica %}<small class="mut">{{ dica }}</small>{% endif %}</div>{% endfor %}
+  </div>
+</section>
+
+<section class="etapa" data-n="1">
+  <h2>Logo e cores</h2><p class="intro">Envie o logo da empresa (PNG ou JPG, até 2 MB). As cores são sugeridas a partir do logo — você pode trocar.</p>
+  <div class="up"><div class="ph" id="ph-logo">{{ 'Logo já enviado' if tem_logo else 'Prévia do logo' }}</div>
+    <div class="campo" style="margin:0;flex:1 1 240px"><label>Logo da empresa *</label><input type="file" name="logo" id="in-logo" accept="image/png,image/jpeg" {{ '' if tem_logo else 'required' }}>
+      <small class="mut">Aparece no login, no menu e nas impressões.</small></div></div>
+  <div class="up up-ico" style="margin-top:10px"><div class="ph" id="ph-ico">opcional</div>
+    <div class="campo" style="margin:0;flex:1 1 240px"><label>Ícone quadrado (opcional)</label><input type="file" name="icone" id="in-ico" accept="image/png,image/jpeg">
+      <small class="mut">Ex.: só o símbolo da marca. Usado no menu, na aba do navegador e no atalho do celular. Sem ícone, o menu mostra o logo.</small></div></div>
+  <h3 style="margin:18px 0 8px">Cores</h3>
+  <div class="cores">
+    <div class="cor"><input type="color" name="ident_cor_pri" id="cor-pri" value="{{ cor_pri }}"><div><b>Cor principal</b><br><span class="mut">Botões e destaques</span>
+      <div class="sug" data-alvo="cor-pri">{% for c in ['#2563eb','#0f766e','#16a34a','#dc2626','#ea580c','#7c3aed','#db2777','#ca8a04'] %}<button type="button" style="background:{{ c }}" data-cor="{{ c }}" title="{{ c }}"></button>{% endfor %}</div></div></div>
+    <div class="cor"><input type="color" name="ident_cor_menu" id="cor-menu" value="{{ cor_menu }}"><div><b>Cor do menu</b><br><span class="mut">Barra lateral e topo do celular</span>
+      <div class="sug" data-alvo="cor-menu">{% for c in ['#1e293b','#0f2d55','#1a1a1a','#14532d','#3b0764','#7f1d1d','#ffffff'] %}<button type="button" style="background:{{ c }}" data-cor="{{ c }}" title="{{ c }}"></button>{% endfor %}</div></div></div>
+  </div>
+  <div class="mut" id="dica-cor" style="margin-top:6px"></div>
+  <h3 style="margin:18px 0 6px">Prévia</h3>
+  <div class="prev"><div class="pl" id="pv-menu"><div class="m" id="pv-marca"></div><div class="i a" id="pv-ativo">Painel</div><div class="i">Veículos</div><div class="i">Check lists</div><div class="i">Manutenções</div></div>
+    <div class="pr"><div class="k">Gasto total<b>R$ 29.595</b></div><div class="k">KM rodado<b>41.777</b></div><div class="k">Veículos<b>3</b></div><br><span class="bt" id="pv-bt">Novo check list</span></div></div>
+</section>
+
+<section class="etapa" data-n="2">
+  <h2>Administrador do sistema</h2><p class="intro">Quem vai gerenciar veículos, usuários e configurações. Substitui o usuário padrão “admin / admin123”.</p>
+  <div class="as-grid">
+    <div class="campo l2"><label>Nome completo *</label><input name="adm_nome" value="{{ f.get('adm_nome', '') }}" required maxlength="80"></div>
+    <div class="campo"><label>Usuário (para entrar) *</label><input name="adm_login" value="{{ f.get('adm_login', '') }}" required pattern="[a-z0-9._\-]{3,30}" autocapitalize="none" maxlength="30">
+      <small class="mut">Letras minúsculas, sem espaços. Ex.: roberto</small></div>
+    <div class="campo"></div>
+    <div class="campo"><label>Senha * (mín. 8)</label><input type="password" name="adm_senha" minlength="8" required autocomplete="new-password"></div>
+    <div class="campo"><label>Repita a senha *</label><input type="password" name="adm_senha2" minlength="8" required autocomplete="new-password"></div>
+  </div>
+</section>
+
+<section class="etapa" data-n="3">
+  <h2>Alertas e ajustes</h2><p class="intro">Com quanta antecedência o sistema avisa que um veículo está chegando na manutenção (óleo, revisões etc.).</p>
+  <div class="as-grid">
+    <div class="campo"><label>Avisar com antecedência de (km)</label><input name="antecedencia_km" type="number" min="50" max="5000" step="50" value="{{ km }}"></div>
+    <div class="campo"><label>ou de (dias)</label><input name="antecedencia_dias" type="number" min="1" max="90" value="{{ dias }}"></div>
+  </div>
+  <p class="mut">Veículos, usuários, itens do check list e tipos de combustível são cadastrados depois, em <b>Cadastros e configurações</b>.</p>
+</section>
+
+<section class="etapa" data-n="4">
+  <h2>Tudo pronto!</h2><p class="intro">Confira os dados. Tudo pode ser alterado depois em <b>Cadastros e configurações → Identidade da empresa</b>.</p>
+  <div style="display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap"><div class="up" style="padding:8px;border-style:solid"><div class="ph" id="ph-resumo">—</div></div>
+  <dl class="resumo" id="resumo"></dl></div>
+</section>
+
+<div class="as-rod"><button type="button" class="btn sec" id="bt-voltar">← Voltar</button><span class="mut" id="obrig">* obrigatório</span>
+  <button type="button" class="btn as-btn-pri" id="bt-prox">Próximo →</button><button class="btn as-btn-pri" id="bt-fim">✔ Concluir e entrar no sistema</button></div>
+</form>
+<div class="mut" style="text-align:center;margin-top:16px">{{ PRODUTO }} · versão {{ VERSAO }}</div>
+</div>
+<script>
+(() => {
+  const f = document.getElementById('form-as'); f.classList.remove('sem-js');
+  const etapas = [...f.querySelectorAll('.etapa')], passos = [...document.querySelectorAll('#passos li')];
+  const $ = id => document.getElementById(id);
+  let n = 0;
+  let urlLogo = {{ ("'" ~ url_for('identidade_arquivo', tipo='logo') ~ "'") if tem_logo else 'null' }}, urlIco = null;
+  function mostrar(i) {
+    n = i; etapas.forEach((e, k) => e.classList.toggle('ativa', k === i));
+    passos.forEach((p, k) => { p.className = k < i ? 'feito' : k === i ? 'atual' : ''; p.textContent = (k < i ? '✔ ' : '') + (k + 1) + '. ' + p.textContent.replace(/^✔ /, '').replace(/^\d+\. /, ''); });
+    $('bt-voltar').style.visibility = i ? 'visible' : 'hidden';
+    $('bt-prox').style.display = i < etapas.length - 1 ? '' : 'none'; $('bt-fim').style.display = i === etapas.length - 1 ? '' : 'none';
+    $('obrig').style.display = i < 3 ? '' : 'none';
+    if (i === 4) resumo();
+    window.scrollTo(0, 0);
+  }
+  function valida(i) {
+    for (const el of etapas[i].querySelectorAll('input')) { if (!el.checkValidity()) { el.reportValidity(); return false; } }
+    if (i === 2 && f.adm_senha.value !== f.adm_senha2.value) { f.adm_senha2.setCustomValidity('A confirmação da senha não confere.'); f.adm_senha2.reportValidity(); f.adm_senha2.setCustomValidity(''); return false; }
+    return true;
+  }
+  $('bt-prox').onclick = () => { if (valida(n)) mostrar(n + 1); };
+  $('bt-voltar').onclick = () => mostrar(n - 1);
+  f.addEventListener('submit', e => { for (let i = 0; i < 4; i++) if (!valida(i)) { e.preventDefault(); mostrar(i); valida(i); return; } $('bt-fim').disabled = true; $('bt-fim').textContent = 'Salvando…'; });
+  f.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && n < 4) { e.preventDefault(); $('bt-prox').click(); } });
+
+  // ---- cores
+  const lum = h => { const c = [1,3,5].map(i => parseInt(h.substr(i,2),16)/255).map(v => v <= .03928 ? v/12.92 : ((v+.055)/1.055)**2.4); return .2126*c[0]+.7152*c[1]+.0722*c[2]; };
+  const txt = h => (1.05/(lum(h)+.05)) >= 3 ? '#ffffff' : '#141414';
+  const mix = (a, b, t) => '#' + [1,3,5].map(i => Math.round(parseInt(a.substr(i,2),16)*(1-t) + parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')).join('');
+  function pintar() {
+    const p = $('cor-pri').value, m = $('cor-menu').value, claro = txt(m) !== '#ffffff';
+    document.documentElement.style.setProperty('--ap', p); document.documentElement.style.setProperty('--apt', txt(p));
+    $('pv-menu').style.background = m; $('pv-menu').style.color = claro ? '#1f2937' : '#e5e7eb'; $('pv-menu').style.borderColor = p;
+    $('pv-ativo').style.background = claro ? mix(m, '#000000', .14) : mix(m, '#ffffff', .13); $('pv-ativo').style.color = p;
+    $('pv-bt').style.background = p; $('pv-bt').style.color = txt(p);
+    const nome = (f.ident_nome.value || 'Sua empresa').trim();
+    $('pv-marca').innerHTML = '';
+    if (urlIco) { const im = new Image(); im.src = urlIco; $('pv-marca').append(im, document.createTextNode(nome)); }
+    else if (urlLogo) { const im = new Image(); im.src = urlLogo; im.className = 'wide'; $('pv-marca').append(im); }
+    else $('pv-marca').textContent = nome;
+  }
+  document.querySelectorAll('.sug button').forEach(b => b.onclick = () => { $(b.parentNode.dataset.alvo).value = b.dataset.cor; pintar(); });
+  ['cor-pri', 'cor-menu'].forEach(id => $(id).addEventListener('input', pintar));
+  f.ident_nome.addEventListener('input', pintar);
+
+  // ---- logo: prévia + sugestão de cores a partir da imagem
+  function corDominante(img) {
+    const c = document.createElement('canvas'), w = c.width = 64, h = c.height = Math.max(1, Math.round(64 * img.naturalHeight / img.naturalWidth));
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, cont = {};
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i+3] < 128) continue; const r = d[i], g = d[i+1], b = d[i+2], mx = Math.max(r,g,b), mn = Math.min(r,g,b);
+      if (mx - mn < 40 || mx < 40) continue;  // ignora branco, preto e cinzas
+      const k = (r >> 4) + ',' + (g >> 4) + ',' + (b >> 4); cont[k] = (cont[k] || 0) + (mx - mn);
+    }
+    // entre as cores com presença relevante (≥ 4% da área colorida), escolhe a mais viva e clara
+    const tot = Object.values(cont).reduce((a, b) => a + b, 0); if (!tot) return null;
+    const cand = Object.entries(cont).filter(e => e[1] >= tot * .04).map(([k]) => k.split(',').map(v => (+v << 4) + 8));
+    const nota = c => (Math.max(...c) - Math.min(...c)) * Math.max(...c);
+    const melhor = (cand.length ? cand : [Object.entries(cont).sort((a, b) => b[1] - a[1])[0][0].split(',').map(v => (+v << 4) + 8)])
+      .sort((a, b) => nota(b) - nota(a))[0];
+    return '#' + melhor.map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+  function carregar(input, ph, quando) {
+    input.addEventListener('change', () => {
+      const a = input.files[0]; if (!a) return;
+      if (a.size > 2 * 1024 * 1024) { alert('A imagem deve ter no máximo 2 MB.'); input.value = ''; return; }
+      const url = URL.createObjectURL(a), im = new Image();
+      im.onload = () => { $(ph).innerHTML = ''; $(ph).append(im); quando(url, im); }; im.src = url;
+    });
+  }
+  carregar($('in-logo'), 'ph-logo', (url, im) => {
+    urlLogo = url; const c = corDominante(im);
+    if (c) { $('cor-pri').value = c; $('cor-menu').value = mix(c, '#0b1220', .72); $('dica-cor').textContent = '💡 Cores sugeridas automaticamente a partir do logo.'; }
+    pintar();
+  });
+  carregar($('in-ico'), 'ph-ico', url => { urlIco = url; pintar(); });
+
+  function resumo() {
+    const v = k => (f[k] && f[k].value || '').trim(), esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const linhas = [['Empresa', v('ident_razao')], ['Nome no sistema', v('ident_nome')], ['CNPJ', v('ident_cnpj')], ['Endereço', v('ident_endereco')],
+      ['Telefone / e-mail', [v('ident_telefone'), v('ident_email')].filter(Boolean).join(' · ')]].filter(l => l[1]).map(l => `<dt>${l[0]}</dt><dd>${esc(l[1])}</dd>`);
+    linhas.push(`<dt>Cores</dt><dd><span class="chip" style="background:${$('cor-pri').value}"></span> ${$('cor-pri').value.toUpperCase()} · <span class="chip" style="background:${$('cor-menu').value}"></span> ${$('cor-menu').value.toUpperCase()}</dd>`);
+    linhas.push(`<dt>Administrador</dt><dd>${esc(v('adm_nome'))} (${esc(v('adm_login'))})</dd>`);
+    linhas.push(`<dt>Alerta de manutenção</dt><dd>${esc(v('antecedencia_km'))} km / ${esc(v('antecedencia_dias'))} dias antes</dd>`);
+    linhas.push(`<dt>Dados</dt><dd>Somente neste computador</dd>`);
+    $('resumo').innerHTML = linhas.join('');
+    $('ph-resumo').innerHTML = ''; if (urlLogo) { const im = new Image(); im.src = urlLogo; $('ph-resumo').append(im); }
+  }
+  pintar(); mostrar(0);
+})();
+</script>
+{% endblock %}

@@ -1,6 +1,7 @@
 ﻿# CMSeg Frota - Restaurar os dados que vieram dentro do instalador (levar o sistema para outra máquina)
 param([Parameter(Mandatory = $true)][string]$Pacote, [string]$Destino = (Split-Path -Parent $PSScriptRoot))
-$Host.UI.RawUI.WindowTitle = 'CMSeg Frota - Restaurar dados'
+. (Join-Path $PSScriptRoot 'edicao.ps1')
+$Host.UI.RawUI.WindowTitle = "$($Ed.App) - Restaurar dados"
 $ErrorActionPreference = 'Continue'
 $OutputEncoding = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
@@ -10,7 +11,7 @@ $imp = Join-Path $PSScriptRoot 'importar_pacote.py'
 
 function Fim([int]$codigo) {
     # A cópia do instalador guardada nesta máquina não precisa levar os dados junto
-    $copia = Join-Path $Destino 'CMSeg-Frota-Setup.exe'
+    $copia = Join-Path $Destino $Ed.Setup
     if (Test-Path $copia) { & $py $imp limpar $copia | Out-Null }
     Write-Host ''
     Read-Host 'Pressione ENTER para fechar'
@@ -19,7 +20,7 @@ function Fim([int]$codigo) {
 
 Write-Host ''
 Write-Host '==============================================================' -ForegroundColor DarkYellow
-Write-Host '   CMSeg Frota - Restaurar os dados nesta máquina' -ForegroundColor White
+Write-Host "   $($Ed.App) - Restaurar os dados nesta máquina" -ForegroundColor White
 Write-Host '==============================================================' -ForegroundColor DarkYellow
 $json = & $py $imp info $Pacote
 if ($LASTEXITCODE -ne 0 -or -not $json) {
@@ -60,7 +61,7 @@ if (-not $senha) {
 
 Write-Host ''
 Write-Host '  Parando o sistema...' -ForegroundColor Gray
-& (Join-Path $PSScriptRoot 'parar.ps1') | Out-Null
+& (Join-Path $PSScriptRoot 'parar.ps1') -Porta $Ed.Porta -Tarefa $Ed.Tarefa -Pasta $Destino | Out-Null
 Write-Host '  Restaurando os dados (pode levar alguns minutos se houver muitas fotos)...' -ForegroundColor Gray
 $saida = $senha | & $py $imp importar $Pacote $Destino
 $codigo = $LASTEXITCODE
@@ -74,13 +75,13 @@ if ($codigo -ne 0) {
     if ($res.anterior) { Write-Host "  Os dados que já existiam nesta máquina foram guardados em: $($res.anterior)" -ForegroundColor Yellow }
 }
 Write-Host '  Iniciando o sistema...' -ForegroundColor Gray
-Start-ScheduledTask -TaskName 'CMSeg Frota' -ErrorAction SilentlyContinue
+Start-ScheduledTask -TaskName $Ed.Tarefa -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 5
 if ($codigo -eq 0) {
     Write-Host ''
     Write-Host '  Pronto! Entre com os mesmos usuários e senhas da máquina antiga.' -ForegroundColor Green
     Write-Host '  Ainda nesta máquina:' -ForegroundColor Cyan
-    Write-Host '   1. Menu Iniciar > CMSeg Frota > Configurar acesso pelos celulares'
+    Write-Host "   1. Menu Iniciar > $($Ed.App) > Configurar acesso pelos celulares"
     Write-Host '   2. No sistema: Cadastros e configurações > Configurações e backup > configurar a cópia extra'
     Write-Host '   3. Apague o instalador com os dados do pendrive quando não precisar mais dele.'
 }

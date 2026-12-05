@@ -4,3 +4,5 @@ __pycache__/
 .venv/
 setup/build/
 CMSeg-Frota-Setup.exe
+Sistema-Frota-Setup.exe
+edicao.txt

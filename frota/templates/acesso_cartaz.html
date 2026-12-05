@@ -11,8 +11,8 @@ ol{text-align:left;font-size:17px;line-height:1.55;margin:0 auto;max-width:150mm
 </style></head><body>
 <div class="folha">
 <button class="nao-imprimir" onclick="print()">🖨 Imprimir</button>
-<img class="logo" src="{{ url_for('static', filename='logo-cmseg.png') }}" alt="CMSeg">
-<h1>CMSeg Frota</h1><div class="sub">Check list da VTR e abastecimentos pelo celular</div>
+{% if ident.logo %}<img class="logo" src="{{ ident.logo }}" alt="{{ ident.alt }}">{% endif %}
+<h1>{{ ident.nome }}</h1><div class="sub">Check list da VTR e abastecimentos pelo celular</div>
 {% if link %}<div class="qr">{{ qr|safe }}</div><div class="link">{{ link }}</div>{% else %}<p><b>Link ainda não configurado.</b></p>{% endif %}
 <ol>
 <li>Aponte a câmera do celular para o QR Code (ou digite o endereço acima).</li>

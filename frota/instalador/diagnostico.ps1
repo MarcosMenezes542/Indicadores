@@ -5,18 +5,19 @@ if (-not $adm) {
     Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
     exit
 }
-$Host.UI.RawUI.WindowTitle = 'CMSeg Frota'
+. (Join-Path $PSScriptRoot 'edicao.ps1')
+$Host.UI.RawUI.WindowTitle = $Ed.App
 $ErrorActionPreference = 'Continue'
 $Destino = Split-Path -Parent $PSScriptRoot
-$Porta = 5000; $NomeTarefa = 'CMSeg Frota'
+$Porta = $Ed.Porta; $NomeTarefa = $Ed.Tarefa
 
 $desk = [Environment]::GetFolderPath('Desktop')
-$saida = Join-Path $desk 'CMSeg Frota - Diagnostico.txt'
+$saida = Join-Path $desk "$($Ed.App) - Diagnostico.txt"
 $r = New-Object System.Collections.Generic.List[string]
 function Item($nome, $ok, $detalhe) { $r.Add(('[{0}] {1}{2}' -f ($(if ($ok) { 'OK  ' } else { 'FALHA' })), $nome, $(if ($detalhe) { " - $detalhe" } else { '' }))) }
 function Secao($t) { $r.Add(''); $r.Add("===== $t =====") }
 
-$r.Add('CMSeg Frota - Diagnóstico'); $r.Add("Data: $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')")
+$r.Add("$($Ed.App) - Diagnóstico"); $r.Add("Data: $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')")
 try { $os = Get-CimInstance Win32_OperatingSystem; $r.Add("Windows: $($os.Caption) $($os.Version)") } catch {}
 $r.Add("Pasta do sistema: $Destino")
 
@@ -32,7 +33,7 @@ $t = Get-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue
 if ($t) {
     $i = Get-ScheduledTaskInfo -TaskName $NomeTarefa
     Item 'Início automático (tarefa agendada)' $true "estado: $($t.State); último resultado: $($i.LastTaskResult); última execução: $($i.LastRunTime)"
-} else { Item 'Início automático (tarefa agendada)' $false 'não existe - reinstale o CMSeg Frota' }
+} else { Item 'Início automático (tarefa agendada)' $false "não existe - reinstale o $($Ed.App)" }
 
 Secao 'Funcionamento'
 $proc = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*app.py*' }
@@ -45,7 +46,7 @@ foreach ($u in "http://127.0.0.1:$Porta/login", "http://localhost:$Porta/login")
 }
 $ip = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | ForEach-Object { "$($_.IPAddress) ($($_.InterfaceAlias))" }) -join '; '
 $r.Add("IPs deste computador: $ip")
-$fw = Get-NetFirewallRule -DisplayName 'CMSeg Frota' -ErrorAction SilentlyContinue
+$fw = Get-NetFirewallRule -DisplayName $Ed.App -ErrorAction SilentlyContinue
 Item 'Regra de firewall' ([bool]$fw) ''
 
 Secao 'Link dos celulares (Tailscale)'
