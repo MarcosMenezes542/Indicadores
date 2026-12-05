@@ -1,0 +1,96 @@
+{% extends 'base.html' %}{% block titulo %}Check list{% endblock %}
+{% block conteudo %}
+<h1>📋 Check list da viatura</h1>
+<form method="post" enctype="multipart/form-data" id="form-check">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<div class="card">
+  <div class="campo"><label>Viatura (VTR)</label>
+    <select name="veiculo_id" id="veiculo" required>
+      <option value="">— selecione —</option>
+      {% for v in veiculos %}<option value="{{ v.id }}" data-km="{{ v.km_atual }}" {{ 'selected' if f.get('veiculo_id')|string == v.id|string }}>{{ v.prefixo }} · {{ v.placa }} · {{ v.modelo or '' }}{{ ' (EM MANUTENÇÃO)' if v.status == 'Em manutenção' }}</option>{% endfor %}
+    </select></div>
+  <div class="alerta-veic" id="alerta-veic"></div>
+  <div class="campo"><label>Tipo</label>
+    <div class="seg">
+      <input type="radio" name="tipo" id="t1" value="Saída" {{ 'checked' if f.get('tipo','Saída')=='Saída' }}><label for="t1">🚓 Saída / início de turno</label>
+      <input type="radio" name="tipo" id="t2" value="Retorno" {{ 'checked' if f.get('tipo')=='Retorno' }}><label for="t2">🏁 Retorno / fim de turno</label>
+    </div></div>
+  <div class="campos">
+    <div class="campo"><label>KM do odômetro</label>
+      <input name="km" id="km" inputmode="numeric" pattern="[0-9.]*" required value="{{ f.get('km','') }}" placeholder="Ex.: 45230">
+      <div class="mut" id="km-ult"></div></div>
+    <div class="campo"><label>Combustível</label>
+      <select name="combustivel">{% for c in COMBUSTIVEL %}<option {{ 'selected' if f.get('combustivel')==c }}>{{ c }}</option>{% endfor %}</select></div>
+  </div>
+  {% if pedir_confirma %}<label style="color:var(--er)"><input type="checkbox" name="confirma_km" value="1"> Confirmo que o KM informado está correto</label>{% endif %}
+</div>
+
+<h2>Itens verificados</h2>
+<p class="mut">Marque <b>OK</b>, <b>Problema</b> ou <b>N/A</b>. Em caso de problema, descreva.</p>
+{% for it in itens %}{% set st = f.get('item_%d'|format(loop.index0), 'OK') %}
+<div class="item {{ 'nok' if st=='NOK' }}">
+  <div class="nome">{{ it }}</div>
+  <div class="opcoes">
+    <input type="radio" name="item_{{ loop.index0 }}" id="i{{ loop.index0 }}a" value="OK" {{ 'checked' if st=='OK' }}><label class="o-ok" for="i{{ loop.index0 }}a">✔ OK</label>
+    <input type="radio" name="item_{{ loop.index0 }}" id="i{{ loop.index0 }}b" value="NOK" {{ 'checked' if st=='NOK' }}><label class="o-nok" for="i{{ loop.index0 }}b">✖ Problema</label>
+    <input type="radio" name="item_{{ loop.index0 }}" id="i{{ loop.index0 }}c" value="NA" {{ 'checked' if st=='NA' }}><label class="o-na" for="i{{ loop.index0 }}c">N/A</label>
+  </div>
+  <div class="obs"><input name="obs_{{ loop.index0 }}" placeholder="Descreva o problema" value="{{ f.get('obs_%d'|format(loop.index0), '') }}"></div>
+</div>
+{% endfor %}
+
+<div class="card">
+  <div class="campo"><label>Observações gerais</label><textarea name="observacoes" placeholder="Avarias, ocorrências, etc.">{{ f.get('observacoes','') }}</textarea></div>
+  <div class="campo"><label>Fotos (opcional — avarias, painel, odômetro)</label>
+    <input type="file" name="fotos" accept="image/*" multiple capture="environment"></div>
+</div>
+<button class="btn grande" id="enviar">Enviar check list</button>
+</form>
+
+<div class="modal-fundo" id="modal-veic"><div class="modal">
+  <div class="cab"><span class="ico">🔧</span><h3>Atenção com esta viatura</h3></div>
+  <div class="corpo" id="mv-corpo"></div>
+  <div class="rod"><button type="button" class="btn" onclick="document.getElementById('modal-veic').classList.remove('aberto')">Entendi</button></div>
+</div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.item').forEach(div => div.addEventListener('change', () => {
+  div.classList.toggle('nok', div.querySelector('input[value=NOK]').checked);
+}));
+const sel = document.getElementById('veiculo');
+async function veiculoMudou() {
+  const op = sel.selectedOptions[0];
+  const box = document.getElementById('alerta-veic');
+  box.style.display = 'none';
+  document.getElementById('km-ult').textContent = op && op.dataset.km ? 'Último KM registrado: ' + Number(op.dataset.km).toLocaleString('pt-BR') : '';
+  if (!sel.value) return;
+  try {
+    const d = await (await fetch('{{ url_for("api_alertas") }}?veiculo=' + sel.value)).json();
+    const linhas = [];
+    d.preventivas.filter(a => a.situacao === 'vencido').forEach(a => linhas.push('🔴 ' + a.servico + ' — VENCIDA'));
+    d.corretivas.forEach(c => linhas.push('🟠 Corretiva pendente: ' + (c.descricao.split('\n').slice(1).join('; ') || c.descricao)));
+    d.preventivas.filter(a => a.situacao === 'proximo').forEach(a => linhas.push('🟡 ' + a.servico + ' — próxima do vencimento'));
+    if (!linhas.length) return;
+    const html = linhas.map(l => '<div>' + l.replace(/</g, '&lt;') + '</div>').join('');
+    box.innerHTML = '<b>Esta viatura tem pendências de manutenção:</b>' + html;
+    box.style.display = 'block';
+    if (d.qtd_vencidas || d.qtd_corretivas) {
+      document.getElementById('mv-corpo').innerHTML = html + '<p class="mut">Comunique o supervisor antes de sair com a viatura.</p>';
+      document.getElementById('modal-veic').classList.add('aberto');
+    }
+  } catch (e) {}
+}
+sel.addEventListener('change', veiculoMudou);
+if (sel.value) veiculoMudou();
+document.getElementById('form-check').addEventListener('submit', e => {
+  const op = sel.selectedOptions[0], km = Number(document.getElementById('km').value.replace(/\D/g, ''));
+  if (op && op.dataset.km && km < Number(op.dataset.km)) {
+    e.preventDefault(); alert('O KM informado é menor que o último registrado (' + Number(op.dataset.km).toLocaleString('pt-BR') + '). Confira o odômetro.'); return;
+  }
+  const nok = document.querySelectorAll('.item.nok').length;
+  if (nok && !confirm(nok + ' item(ns) marcado(s) com problema. Será aberta uma manutenção corretiva. Confirmar envio?')) { e.preventDefault(); return; }
+  document.getElementById('enviar').disabled = true; document.getElementById('enviar').textContent = 'Enviando...';
+});
+</script>
+{% endblock %}

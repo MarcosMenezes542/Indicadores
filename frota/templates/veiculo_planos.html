@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% block titulo %}Planos {{ v.prefixo }}{% endblock %}
+{% block conteudo %}
+<h1>Planos de manutenção preventiva — {{ v.prefixo }}</h1>
+<p class="mut">Defina o intervalo em KM e/ou dias (o que vencer primeiro gera o alerta). "Última" = quando o serviço foi feito pela última vez. KM atual do veículo: <b>{{ v.km_atual|km }}</b>.</p>
+<form method="post">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<div class="tbl"><table>
+<tr><th>Serviço</th><th>A cada (km)</th><th>A cada (dias)</th><th>Última (km)</th><th>Última (data)</th><th>Excluir</th></tr>
+{% for p in planos %}<tr>
+<td><input type="hidden" name="plano_id" value="{{ p.id }}"><input name="servico_{{ p.id }}" value="{{ p.servico }}"></td>
+<td><input name="ikm_{{ p.id }}" inputmode="numeric" value="{{ p.intervalo_km or '' }}" style="width:110px"></td>
+<td><input name="idias_{{ p.id }}" inputmode="numeric" value="{{ p.intervalo_dias or '' }}" style="width:90px"></td>
+<td><input name="ukm_{{ p.id }}" inputmode="numeric" value="{{ p.ultima_km if p.ultima_km is not none else '' }}" style="width:110px"></td>
+<td><input type="date" name="udata_{{ p.id }}" value="{{ p.ultima_data or '' }}"></td>
+<td style="text-align:center"><input type="checkbox" name="excluir_{{ p.id }}" value="1"></td></tr>{% endfor %}
+<tr style="background:#f0f9ff"><td><input name="novo_servico" placeholder="+ Novo serviço"></td>
+<td><input name="novo_ikm" inputmode="numeric" style="width:110px"></td><td><input name="novo_idias" inputmode="numeric" style="width:90px"></td>
+<td><input name="novo_ukm" inputmode="numeric" placeholder="{{ v.km_atual }}" style="width:110px"></td><td><input type="date" name="novo_udata" value="{{ hoje }}"></td><td></td></tr>
+</table></div><br>
+<button class="btn">Salvar planos</button> <a class="btn sec" href="{{ url_for('veiculo_ver', vid=v.id) }}">Voltar</a>
+</form>
+{% endblock %}

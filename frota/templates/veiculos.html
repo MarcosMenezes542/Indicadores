@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block titulo %}Veículos{% endblock %}
+{% block conteudo %}
+<div class="acoes"><h1 style="margin:0;flex:1">Veículos</h1>{% if user.perfil=='admin' %}<a class="btn" href="{{ url_for('veiculo_novo') }}">+ Cadastrar veículo</a>{% endif %}</div>
+<div class="tbl"><table>
+<tr><th>Prefixo</th><th>Placa</th><th class="esconde-cel">Modelo</th><th class="num">KM atual</th><th>Status</th><th>Manutenção</th><th class="esconde-cel">Último check list</th></tr>
+{% for v in veiculos %}{% set pv = por_veic.get(v.id) %}
+<tr onclick="location='{{ url_for('veiculo_ver', vid=v.id) }}'" style="cursor:pointer">
+<td><b>{{ v.prefixo }}</b></td><td>{{ v.placa }}</td><td class="esconde-cel">{{ v.marca or '' }} {{ v.modelo or '' }} {{ v.ano or '' }}</td>
+<td class="num">{{ v.km_atual|km }}</td>
+<td><span class="tag {{ {'Ativo':'ok','Em manutenção':'av','Inativo':'ne'}[v.status] }}">{{ v.status }}</span></td>
+<td>{% if pv %}{% if pv.vencido %}<span class="tag er">{{ pv.vencido }} vencida(s)</span> {% endif %}{% if pv.corretiva %}<span class="tag er">{{ pv.corretiva }} corretiva(s)</span> {% endif %}{% if pv.proximo %}<span class="tag av">{{ pv.proximo }} próxima(s)</span>{% endif %}{% else %}<span class="tag ok">Em dia</span>{% endif %}</td>
+<td class="esconde-cel">{{ (ultimos.get(v.id).data_hora if ultimos.get(v.id)) |dt }}</td></tr>
+{% else %}<tr><td colspan="7" class="mut">Nenhum veículo cadastrado.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

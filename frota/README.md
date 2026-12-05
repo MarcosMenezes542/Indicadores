@@ -1,0 +1,75 @@
+# Sistema de Gestão de Frotas
+
+Sistema web para controle da frota (viaturas/VTR): **check list pelo celular**, **KM rodado**,
+**manutenções preventivas e corretivas** e **pop-up de alerta** quando um veículo precisa de manutenção.
+
+Os dados ficam **salvos localmente** em um arquivo SQLite (`dados/frota.db`) na máquina/servidor da empresa.
+Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar nada.
+
+## Funcionalidades
+
+| Módulo | O que faz |
+|---|---|
+| **Check list (celular)** | Vigilante escolhe a VTR, informa KM do odômetro, combustível, marca cada item como OK / Problema / N/A, anexa fotos. Saída e retorno de turno. |
+| **Corretiva automática** | Qualquer item marcado como "Problema" abre automaticamente uma **manutenção corretiva** e gera alerta para o supervisor. |
+| **KM rodado** | Cada check list atualiza o KM do veículo. Bloqueia KM menor que o anterior e pede confirmação em saltos acima de 5.000 km. Relatório por período. |
+| **Preventiva** | Cada veículo tem planos (troca de óleo, filtros, pneus, freios, correia...) com intervalo em **km e/ou dias**. O que vencer primeiro dispara o alerta. |
+| **Alertas (pop-up)** | Ao entrar no sistema (e a cada 5 min), supervisores/admin veem um pop-up com preventivas **vencidas**, **próximas** e **corretivas pendentes**. O vigilante recebe pop-up ao escolher uma VTR com pendência. |
+| **Manutenções** | Registro com oficina, custo, KM e status (Aberta / Em andamento / Concluída). Ao concluir uma preventiva, a contagem é reiniciada. |
+| **Relatórios** | KM rodado, custos preventiva/corretiva, custo por km — exporta CSV (abre no Excel). |
+| **Usuários e perfis** | Administrador, Supervisor e Vigilante. |
+| **Backup** | Automático 1x por dia em `dados/backups` (mantém 60) e botão de backup manual. |
+
+### Perfis
+- **Vigilante**: faz check list e vê apenas os próprios check lists.
+- **Supervisor**: tudo do vigilante + veículos, manutenções, alertas e relatórios.
+- **Administrador**: tudo + cadastro de veículos, planos preventivos, usuários e configurações.
+
+## Instalação no servidor/computador da empresa
+
+1. Instale o **Python 3.10 ou superior** (https://www.python.org/downloads/) — no Windows marque **"Add Python to PATH"**.
+2. Copie a pasta `frota` para o computador que será o servidor (ex.: `C:\Frota`).
+3. Dê dois cliques em **`iniciar_windows.bat`** (Linux: `./iniciar_linux.sh`).
+   Na primeira vez ele instala as dependências (precisa de internet só nesse momento).
+4. A janela mostrará os endereços, por exemplo:
+   ```
+   Neste computador:  http://localhost:5000
+   Nos celulares (mesma rede Wi-Fi):  http://192.168.0.10:5000
+   ```
+5. Primeiro acesso: usuário **`admin`**, senha **`admin123`** — o sistema obriga a trocar a senha.
+
+### Acesso pelos celulares
+- O celular precisa estar na **mesma rede (Wi-Fi) do servidor**. Abra o endereço `http://IP-DO-SERVIDOR:5000`.
+- No Windows, libere a porta no firewall (PowerShell como administrador):
+  ```
+  New-NetFirewallRule -DisplayName "Sistema de Frotas" -Direction Inbound -Protocol TCP -LocalPort 5000 -Action Allow
+  ```
+- Fixe o IP do servidor (IP estático ou reserva DHCP no roteador) para o endereço não mudar.
+- No celular, use "Adicionar à tela inicial" para o sistema virar um ícone como um aplicativo.
+
+### Acesso fora da empresa (viaturas em rua usando 4G)
+Por padrão o sistema só é acessível dentro da rede da empresa. Para o vigilante enviar o check list pelo 4G,
+as opções mais seguras são:
+- **VPN** (ex.: Tailscale, WireGuard, ZeroTier) — recomendada: nada fica exposto na internet.
+- Redirecionamento de porta no roteador **com HTTPS** (proxy reverso como Caddy/Nginx + certificado). Não exponha a porta 5000 sem HTTPS.
+
+### Iniciar automaticamente com o Windows
+Crie um atalho para `iniciar_windows.bat` em `shell:startup` (Win+R → `shell:startup`), ou use o Agendador de Tarefas
+com o gatilho "Ao iniciar o computador".
+
+## Configurações úteis
+Em **Configurações** (admin):
+- Nome da empresa;
+- Antecedência dos alertas (padrão: **1.000 km** ou **15 dias** antes do vencimento);
+- Lista de itens do check list (um por linha);
+- Backup manual e download dos backups.
+
+Em **Veículos → Planos preventivos**, ajuste para cada VTR os intervalos e quando cada serviço foi feito pela última vez.
+**Importante:** ao cadastrar um veículo, informe a data/KM real da última troca de óleo e demais serviços, para os alertas ficarem corretos.
+
+Variáveis de ambiente opcionais: `FROTA_PORTA` (padrão 5000) e `FROTA_DADOS` (pasta dos dados).
+
+## Backup e segurança dos dados
+- Todos os dados ficam em `dados/` (banco `frota.db`, fotos em `dados/fotos`, backups em `dados/backups`).
+- Copie a pasta `dados/` periodicamente para outro disco, pendrive ou nuvem da empresa.
+- Para restaurar: pare o sistema, substitua `dados/frota.db` pelo backup desejado e inicie novamente.

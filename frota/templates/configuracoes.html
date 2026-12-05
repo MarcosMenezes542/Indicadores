@@ -1,0 +1,20 @@
+{% extends 'base.html' %}{% block titulo %}Configurações{% endblock %}
+{% block conteudo %}
+<h1>Configurações</h1>
+<form method="post" class="card">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<div class="campos">
+  <div class="campo"><label>Nome da empresa</label><input name="empresa" value="{{ c.empresa }}"></div>
+  <div class="campo"><label>Alertar preventiva com antecedência de (km)</label><input name="antecedencia_km" inputmode="numeric" value="{{ c.antecedencia_km }}"></div>
+  <div class="campo"><label>Alertar preventiva com antecedência de (dias)</label><input name="antecedencia_dias" inputmode="numeric" value="{{ c.antecedencia_dias }}"></div>
+</div>
+<div class="campo"><label>Itens do check list (um por linha)</label><textarea name="itens_checklist" rows="16">{{ c.itens_checklist }}</textarea></div>
+<button class="btn">Salvar configurações</button>
+</form>
+<div class="card">
+<h2 style="margin-top:0">Backup do banco de dados</h2>
+<p class="mut">Os dados ficam em <code>{{ db_path }}</code>. Um backup automático é feito 1x por dia (pasta <code>dados/backups</code>, últimos 60 mantidos). Copie periodicamente essa pasta para outro disco/pendrive.</p>
+<form method="post" action="{{ url_for('backup') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn">Fazer backup agora</button></form>
+<ul>{% for b in backups %}<li><a href="{{ url_for('backup_baixar', nome=b) }}">{{ b }}</a></li>{% else %}<li class="mut">Nenhum backup ainda.</li>{% endfor %}</ul>
+</div>
+{% endblock %}

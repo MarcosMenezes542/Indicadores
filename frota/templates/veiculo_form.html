@@ -1,0 +1,20 @@
+{% extends 'base.html' %}{% block titulo %}{{ 'Novo veículo' if novo else 'Editar veículo' }}{% endblock %}
+{% block conteudo %}
+<h1>{{ 'Cadastrar veículo' if novo else 'Editar ' ~ v.prefixo }}</h1>
+<form method="post" class="card">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<div class="campos">
+  <div class="campo"><label>Prefixo / nº da VTR *</label><input name="prefixo" required value="{{ v.prefixo or '' }}" placeholder="VTR 01"></div>
+  <div class="campo"><label>Placa *</label><input name="placa" required value="{{ v.placa or '' }}" placeholder="ABC1D23"></div>
+  <div class="campo"><label>Marca</label><input name="marca" value="{{ v.marca or '' }}"></div>
+  <div class="campo"><label>Modelo</label><input name="modelo" value="{{ v.modelo or '' }}"></div>
+  <div class="campo"><label>Ano</label><input name="ano" value="{{ v.ano or '' }}"></div>
+  <div class="campo"><label>Cor</label><input name="cor" value="{{ v.cor or '' }}"></div>
+  <div class="campo"><label>KM atual</label><input name="km_atual" inputmode="numeric" value="{{ v.km_atual or 0 }}"></div>
+  <div class="campo"><label>Status</label><select name="status">{% for s in STATUS_VEICULO %}<option {{ 'selected' if v.status==s }}>{{ s }}</option>{% endfor %}</select></div>
+</div>
+<div class="campo"><label>Observações</label><textarea name="observacoes">{{ v.observacoes or '' }}</textarea></div>
+{% if novo %}<label><input type="checkbox" name="planos_padrao" value="1" checked> Criar planos de manutenção preventiva padrão (troca de óleo, filtros, pneus, freios...) — você poderá ajustar em seguida</label><br>{% endif %}
+<button class="btn">Salvar</button> <a class="btn sec" href="{{ url_for('veiculos') }}">Cancelar</a>
+</form>
+{% endblock %}

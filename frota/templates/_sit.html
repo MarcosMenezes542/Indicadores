@@ -1,0 +1,11 @@
+{% macro sit(s) -%}
+{% if s == 'vencido' %}<span class="tag er">Vencida</span>{% elif s == 'proximo' %}<span class="tag av">Próxima</span>{% else %}<span class="tag ok">Em dia</span>{% endif %}
+{%- endmacro %}
+{% macro falta(a) -%}
+{% if a.falta_km is not none %}{% if a.falta_km <= 0 %}passou {{ (-a.falta_km)|km }} km{% else %}faltam {{ a.falta_km|km }} km{% endif %}{% endif %}
+{% if a.falta_km is not none and a.falta_dias is not none %} · {% endif %}
+{% if a.falta_dias is not none %}{% if a.falta_dias <= 0 %}vencido em {{ a.prox_data|dt }}{% else %}{{ a.falta_dias }} dia(s){% endif %}{% endif %}
+{%- endmacro %}
+{% macro st_manut(s) -%}
+<span class="tag {{ {'Aberta':'er','Em andamento':'av','Concluída':'ok','Cancelada':'ne'}[s] }}">{{ s }}</span>
+{%- endmacro %}

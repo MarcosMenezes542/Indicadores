@@ -1,0 +1,49 @@
+{% extends 'base.html' %}{% block titulo %}Manutenção{% endblock %}
+{% block conteudo %}
+<h1>{{ 'Manutenção #' ~ m.id if m.id else 'Registrar manutenção' }}</h1>
+<form method="post" class="card">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<div class="campos">
+  <div class="campo"><label>Veículo *</label><select name="veiculo_id" id="veiculo" required><option value="">— selecione —</option>
+    {% for v in veiculos %}<option value="{{ v.id }}" data-km="{{ v.km_atual }}" {{ 'selected' if m.veiculo_id|string == v.id|string }}>{{ v.prefixo }} · {{ v.placa }} (KM {{ v.km_atual|km }})</option>{% endfor %}</select></div>
+  <div class="campo"><label>Tipo</label><div class="seg">
+    <input type="radio" name="tipo" id="tp" value="Preventiva" {{ 'checked' if m.tipo=='Preventiva' }}><label for="tp">Preventiva</label>
+    <input type="radio" name="tipo" id="tc" value="Corretiva" {{ 'checked' if m.tipo!='Preventiva' }}><label for="tc">Corretiva</label></div></div>
+</div>
+<div class="campo" id="bloco-planos"><label>Serviços preventivos executados (reinicia a contagem ao concluir)</label>
+  <div id="lista-planos" class="mut">Selecione o veículo.</div></div>
+<div class="campo"><label>Descrição do serviço</label><textarea name="descricao" placeholder="Ex.: troca de óleo 5W30 e filtro; ou: pastilhas de freio dianteiras">{{ m.descricao or '' }}</textarea></div>
+<div class="campos">
+  <div class="campo"><label>Data de abertura</label><input type="date" name="data_abertura" value="{{ m.data_abertura or '' }}"></div>
+  <div class="campo"><label>Status</label><select name="status" id="status">{% for s in STATUS_MANUT %}<option {{ 'selected' if m.status==s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Data de conclusão</label><input type="date" name="data_conclusao" value="{{ m.data_conclusao or '' }}"></div>
+  <div class="campo"><label>KM no serviço</label><input name="km" id="km" inputmode="numeric" value="{{ m.km or '' }}"></div>
+  <div class="campo"><label>Oficina / fornecedor</label><input name="oficina" value="{{ m.oficina or '' }}"></div>
+  <div class="campo"><label>Custo (R$)</label><input name="custo" inputmode="decimal" value="{{ ('%.2f'|format(m.custo|float)).replace('.', ',') if m.custo else '' }}"></div>
+</div>
+<div class="campo"><label>Observações</label><textarea name="observacoes">{{ m.observacoes or '' }}</textarea></div>
+<label><input type="checkbox" name="veiculo_parado" value="1"> Veículo parado / indisponível (marca como "Em manutenção")</label>
+<p class="mut">Ao marcar como <b>Concluída</b>, a situação do veículo volta para "Ativo" e os serviços preventivos marcados têm a contagem reiniciada a partir do KM e data informados.</p>
+<button class="btn">Salvar</button> <a class="btn sec" href="{{ url_for('manutencoes') }}">Voltar</a>
+{% if m.checklist_id %}<a class="btn sec" href="{{ url_for('checklist_ver', cid=m.checklist_id) }}">Ver check list de origem</a>{% endif %}
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+const PLANOS = {{ planos|tojson }}, SEL = {{ sel|tojson }};
+const vsel = document.getElementById('veiculo');
+const rot = {vencido: ' <span class="tag er">Vencida</span>', proximo: ' <span class="tag av">Próxima</span>', ok: ''};
+function desenhar() {
+  const prev = document.getElementById('tp').checked;
+  document.getElementById('bloco-planos').style.display = prev ? '' : 'none';
+  const lista = PLANOS[vsel.value] || [];
+  const marcados = new Set([...document.querySelectorAll('input[name=planos]:checked')].map(i => +i.value).concat(SEL));
+  document.getElementById('lista-planos').innerHTML = !vsel.value ? 'Selecione o veículo.' : !lista.length ? 'Nenhum plano cadastrado para este veículo.' :
+    lista.map(p => `<label style="font-weight:400"><input type="checkbox" name="planos" value="${p.id}" ${marcados.has(p.id) ? 'checked' : ''}> ${p.servico.replace(/</g,'&lt;')}${rot[p.situacao]}</label>`).join('');
+}
+vsel.addEventListener('change', () => { SEL.length = 0; desenhar(); const k = document.getElementById('km'); if (!k.value && vsel.selectedOptions[0]) k.value = vsel.selectedOptions[0].dataset.km || ''; });
+document.querySelectorAll('input[name=tipo]').forEach(r => r.addEventListener('change', desenhar));
+desenhar();
+if (!document.getElementById('km').value && vsel.value) document.getElementById('km').value = vsel.selectedOptions[0].dataset.km;
+</script>
+{% endblock %}

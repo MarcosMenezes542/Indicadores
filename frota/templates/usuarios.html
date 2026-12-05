@@ -1,0 +1,26 @@
+{% extends 'base.html' %}{% block titulo %}Usuários{% endblock %}
+{% block conteudo %}
+<h1>Usuários</h1>
+<form method="post" class="card">
+<input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="criar">
+<h2 style="margin-top:0">Novo usuário</h2>
+<div class="campos">
+  <div class="campo"><label>Nome</label><input name="nome" required></div>
+  <div class="campo"><label>Login</label><input name="login" required autocapitalize="none"></div>
+  <div class="campo"><label>Senha inicial</label><input name="senha" type="text" minlength="6" required></div>
+  <div class="campo"><label>Perfil</label><select name="perfil">{% for k, n in PERFIS.items() %}<option value="{{ k }}" {{ 'selected' if k=='vigilante' }}>{{ n }}</option>{% endfor %}</select></div>
+</div>
+<button class="btn">Criar usuário</button>
+<p class="mut">Vigilante: só faz e consulta os próprios check lists. Supervisor: check lists, manutenções, veículos e relatórios. Administrador: tudo, incluindo cadastros e configurações.</p>
+</form>
+{% for u in lista %}<form method="post" id="u{{ u.id }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="editar"><input type="hidden" name="id" value="{{ u.id }}"></form>{% endfor %}
+<div class="tbl"><table>
+<tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Ativo</th><th>Nova senha</th><th></th></tr>
+{% for u in lista %}{% set fid = 'u' ~ u.id %}<tr>
+<td><input form="{{ fid }}" name="nome" value="{{ u.nome }}"></td><td>{{ u.login }}</td>
+<td><select form="{{ fid }}" name="perfil">{% for k, n in PERFIS.items() %}<option value="{{ k }}" {{ 'selected' if u.perfil==k }}>{{ n }}</option>{% endfor %}</select></td>
+<td style="text-align:center"><input form="{{ fid }}" type="checkbox" name="ativo" value="1" {{ 'checked' if u.ativo }}></td>
+<td><input form="{{ fid }}" name="senha" placeholder="(manter)" style="width:120px"></td>
+<td><button form="{{ fid }}" class="btn peq">Salvar</button></td></tr>{% endfor %}
+</table></div>
+{% endblock %}

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f172a">
+<title>{% block titulo %}Frota{% endblock %} · {{ empresa }}</title>
+<link rel="manifest" href="{{ url_for('manifest') }}">
+<link rel="icon" href="{{ url_for('static', filename='icone.svg') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icone.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if user %}
+<header class="top">
+  <div class="barra">
+    <button class="menu-btn" onclick="document.getElementById('nav').classList.toggle('aberto')" aria-label="Menu">☰</button>
+    <a class="marca" href="{{ url_for('inicio') }}"><img src="{{ url_for('static', filename='icone.svg') }}" alt="">Frota</a>
+    <span class="usu">{{ user.nome.split(' ')[0] }} · <a href="{{ url_for('logout') }}">Sair</a></span>
+    {% set ep = request.endpoint or '' %}
+    <nav id="nav">
+      <a href="{{ url_for('inicio') }}" class="{{ 'ativo' if ep=='inicio' }}">Início</a>
+      <a href="{{ url_for('checklist_novo') }}" class="{{ 'ativo' if ep=='checklist_novo' }}">+ Check list</a>
+      <a href="{{ url_for('checklists') }}" class="{{ 'ativo' if ep in ('checklists','checklist_ver') }}">Check lists</a>
+      {% if user.perfil in ('admin','supervisor') %}
+      <a href="{{ url_for('veiculos') }}" class="{{ 'ativo' if ep.startswith('veiculo') }}">Veículos</a>
+      <a href="{{ url_for('manutencoes') }}" class="{{ 'ativo' if ep.startswith('manutenc') }}">Manutenções <span class="badge" id="badge-alertas" style="display:none"></span></a>
+      <a href="{{ url_for('relatorios') }}" class="{{ 'ativo' if ep=='relatorios' }}">Relatórios / KM</a>
+      {% endif %}
+      {% if user.perfil == 'admin' %}
+      <a href="{{ url_for('usuarios') }}" class="{{ 'ativo' if ep=='usuarios' }}">Usuários</a>
+      <a href="{{ url_for('configuracoes') }}" class="{{ 'ativo' if ep=='configuracoes' }}">Configurações</a>
+      {% endif %}
+      <a href="{{ url_for('minha_senha') }}" class="{{ 'ativo' if ep=='minha_senha' }}">Minha senha</a>
+    </nav>
+  </div>
+</header>
+{% endif %}
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block conteudo %}{% endblock %}
+</main>
+
+{# ================= POP-UP DE ALERTAS DE MANUTENÇÃO ================= #}
+{% if user and user.perfil in ('admin','supervisor') %}
+<div class="modal-fundo" id="modal-alertas" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="cab"><span class="ico">⚠️</span><div><h3>Atenção: veículos precisam de manutenção</h3>
+      <div class="mut" id="ma-resumo"></div></div></div>
+    <div class="corpo" id="ma-corpo"></div>
+    <div class="rod">
+      <button class="btn sec" onclick="Alertas.adiar(60)">Lembrar em 1 hora</button>
+      <button class="btn sec" onclick="Alertas.fechar()">Fechar</button>
+      <a class="btn" href="{{ url_for('manutencoes') }}">Ver manutenções</a>
+    </div>
+  </div>
+</div>
+<script>
+const Alertas = (() => {
+  const modal = document.getElementById('modal-alertas');
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const km = n => n == null ? '-' : Number(n).toLocaleString('pt-BR');
+  const dt = s => s ? s.split('-').reverse().join('/') : '-';
+  let assinatura = '';
+  function descr(a) {
+    const p = [];
+    if (a.falta_km != null) p.push(a.falta_km <= 0 ? `passou ${km(-a.falta_km)} km (previsto ${km(a.prox_km)})` : `faltam ${km(a.falta_km)} km`);
+    if (a.falta_dias != null) p.push(a.falta_dias <= 0 ? `vencido em ${dt(a.prox_data)}` : `vence em ${a.falta_dias} dia(s)`);
+    return p.join(' · ');
+  }
+  function render(d) {
+    const venc = d.preventivas.filter(a => a.situacao === 'vencido');
+    const prox = d.preventivas.filter(a => a.situacao === 'proximo');
+    let h = '';
+    const item = (cls, a, txt) => `<li class="${cls}"><span><b>${esc(a.prefixo)}</b> (${esc(a.placa)}) — ${esc(a.servico ?? '')}${txt}</span>
+      <a class="btn peq" href="/manutencoes/nova?veiculo=${a.veiculo_id}${a.plano_id ? '&plano=' + a.plano_id + '&tipo=Preventiva' : ''}">Registrar</a></li>`;
+    if (venc.length) h += `<div class="grupo">🔴 Preventivas VENCIDAS (${venc.length})</div><ul>` + venc.map(a => item('vencido', a, `<br><small>${descr(a)}</small>`)).join('') + '</ul>';
+    if (d.corretivas.length) h += `<div class="grupo">🟠 Corretivas pendentes (${d.corretivas.length})</div><ul>` + d.corretivas.map(c =>
+      `<li class="corretiva"><span><b>${esc(c.prefixo)}</b> (${esc(c.placa)}) — ${esc(c.descricao.split('\n').slice(1).join('; ') || c.descricao)}<br><small>${esc(c.status)} desde ${dt(c.data_abertura)}</small></span>
+       <a class="btn peq" href="/manutencoes/${c.id}">Abrir</a></li>`).join('') + '</ul>';
+    if (prox.length) h += `<div class="grupo">🟡 Preventivas PRÓXIMAS (${prox.length})</div><ul>` + prox.map(a => item('proximo', a, `<br><small>${descr(a)}</small>`)).join('') + '</ul>';
+    document.getElementById('ma-corpo').innerHTML = h;
+    document.getElementById('ma-resumo').textContent =
+      `${d.qtd_vencidas} vencida(s) · ${d.qtd_corretivas} corretiva(s) · ${d.qtd_proximas} próxima(s)`;
+  }
+  async function verificar(forcar) {
+    try {
+      const r = await fetch('{{ url_for("api_alertas") }}', {credentials: 'same-origin'});
+      if (!r.ok) return;
+      const d = await r.json();
+      const total = d.qtd_vencidas + d.qtd_corretivas + d.qtd_proximas;
+      const b = document.getElementById('badge-alertas');
+      if (b) { b.style.display = total ? 'inline-block' : 'none'; b.textContent = total; }
+      if (!total) return;
+      render(d);
+      // assinatura: o pop-up reaparece se surgir alerta novo, mesmo após fechar
+      assinatura = JSON.stringify([d.preventivas.map(a => a.plano_id + a.situacao), d.corretivas.map(c => c.id)]);
+      const adiado = Number(localStorage.getItem('alertas_adiado') || 0);
+      const visto = sessionStorage.getItem('alertas_visto');
+      if (forcar || ((visto !== assinatura) && Date.now() > adiado)) modal.classList.add('aberto');
+    } catch (e) { /* servidor fora do ar: ignora */ }
+  }
+  function fechar() { sessionStorage.setItem('alertas_visto', assinatura); modal.classList.remove('aberto'); }
+  function adiar(min) { localStorage.setItem('alertas_adiado', Date.now() + min * 60000); fechar(); }
+  modal.addEventListener('click', e => { if (e.target === modal) fechar(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
+  verificar();
+  setInterval(verificar, 5 * 60 * 1000); // verifica a cada 5 minutos
+  return {verificar, fechar, adiar};
+})();
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

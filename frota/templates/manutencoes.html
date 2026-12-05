@@ -1,0 +1,39 @@
+{% extends 'base.html' %}{% from '_sit.html' import sit, falta, st_manut %}
+{% block titulo %}Manutenções{% endblock %}
+{% block conteudo %}
+<div class="acoes"><h1 style="margin:0;flex:1">Manutenções</h1>
+<a class="btn sec" href="{{ url_for('manutencao_nova', tipo='Corretiva') }}">+ Corretiva</a>
+<a class="btn" href="{{ url_for('manutencao_nova', tipo='Preventiva') }}">+ Preventiva</a></div>
+
+{% if alertas.preventivas %}
+<h2>Preventivas vencidas / próximas</h2>
+<div class="tbl"><table>
+<tr><th>Veículo</th><th>Serviço</th><th>Situação</th><th class="esconde-cel">Detalhe</th><th></th></tr>
+{% for a in alertas.preventivas %}<tr><td><b>{{ a.prefixo }}</b> <span class="mut">{{ a.placa }}</span></td><td>{{ a.servico }}</td><td>{{ sit(a.situacao) }}</td>
+<td class="esconde-cel mut">{{ falta(a) }}</td>
+<td><a class="btn peq" href="{{ url_for('manutencao_nova', veiculo=a.veiculo_id, plano=a.plano_id, tipo='Preventiva') }}">Registrar</a></td></tr>{% endfor %}
+</table></div>
+{% endif %}
+
+<h2>Ordens de manutenção</h2>
+<form class="filtros card">
+  <div><label>Status</label><select name="status">
+    <option value="pendentes" {{ 'selected' if status=='pendentes' }}>Pendentes (abertas/em andamento)</option>
+    <option value="todas" {{ 'selected' if status=='todas' }}>Todas</option>
+    {% for s in STATUS_MANUT %}<option {{ 'selected' if status==s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div><label>Tipo</label><select name="tipo"><option value="">Todos</option>
+    {% for t in ('Preventiva','Corretiva') %}<option {{ 'selected' if a.get('tipo')==t }}>{{ t }}</option>{% endfor %}</select></div>
+  <div><label>Veículo</label><select name="veiculo"><option value="">Todos</option>
+    {% for v in veiculos %}<option value="{{ v.id }}" {{ 'selected' if a.get('veiculo')==v.id|string }}>{{ v.prefixo }} · {{ v.placa }}</option>{% endfor %}</select></div>
+  <div><button class="btn">Filtrar</button></div>
+</form>
+<div class="tbl"><table>
+<tr><th>#</th><th>Veículo</th><th>Tipo</th><th>Descrição</th><th class="esconde-cel">Abertura</th><th class="esconde-cel">Conclusão</th><th class="num">Custo</th><th>Status</th></tr>
+{% for m in lista %}<tr onclick="location='{{ url_for('manutencao_editar', mid=m.id) }}'" style="cursor:pointer">
+<td class="mut">{{ m.id }}</td><td><b>{{ m.prefixo }}</b><br><span class="mut">{{ m.placa }}</span></td>
+<td><span class="tag {{ 'in' if m.tipo=='Preventiva' else 'av' }}">{{ m.tipo }}</span></td>
+<td>{{ m.descricao|replace('\n',' ') }}</td><td class="esconde-cel">{{ m.data_abertura|dt }}</td><td class="esconde-cel">{{ m.data_conclusao|dt }}</td>
+<td class="num">{{ m.custo|moeda }}</td><td>{{ st_manut(m.status) }}</td></tr>
+{% else %}<tr><td colspan="8" class="mut">Nenhuma manutenção encontrada.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

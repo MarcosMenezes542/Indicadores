@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block titulo %}Início{% endblock %}
+{% block conteudo %}
+<h1>Olá, {{ user.nome.split(' ')[0] }}!</h1>
+<a class="btn grande" href="{{ url_for('checklist_novo') }}">📋 Fazer check list da VTR</a>
+<h2>Meus últimos check lists</h2>
+<div class="tbl"><table>
+<tr><th>Data</th><th>VTR</th><th>Tipo</th><th class="num">KM</th><th></th></tr>
+{% for c in checklists %}
+<tr onclick="location='{{ url_for('checklist_ver', cid=c.id) }}'" style="cursor:pointer"><td>{{ c.data_hora|dt }}</td><td><b>{{ c.prefixo }}</b></td><td>{{ c.tipo }}</td>
+<td class="num">{{ c.km|km }}</td><td>{% if c.qtd_problemas %}<span class="tag er">{{ c.qtd_problemas }}</span>{% else %}<span class="tag ok">OK</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="mut">Você ainda não registrou check lists.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

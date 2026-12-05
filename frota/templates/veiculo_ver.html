@@ -1,0 +1,38 @@
+{% extends 'base.html' %}{% from '_sit.html' import sit, falta, st_manut %}
+{% block titulo %}{{ v.prefixo }}{% endblock %}
+{% block conteudo %}
+<div class="acoes"><h1 style="margin:0;flex:1">{{ v.prefixo }} · {{ v.placa }}</h1>
+{% if user.perfil=='admin' %}<a class="btn sec" href="{{ url_for('veiculo_editar', vid=v.id) }}">Editar</a><a class="btn sec" href="{{ url_for('veiculo_planos', vid=v.id) }}">Planos preventivos</a>{% endif %}
+<a class="btn" href="{{ url_for('manutencao_nova', veiculo=v.id) }}">+ Manutenção</a></div>
+<div class="card campos">
+  <div><label>Modelo</label>{{ v.marca or '' }} {{ v.modelo or '' }} {{ v.ano or '' }} {{ v.cor or '' }}</div>
+  <div><label>KM atual</label><span style="font-size:22px;font-weight:700">{{ v.km_atual|km }}</span></div>
+  <div><label>Status</label><span class="tag {{ {'Ativo':'ok','Em manutenção':'av','Inativo':'ne'}[v.status] }}">{{ v.status }}</span></div>
+  {% if v.observacoes %}<div><label>Observações</label>{{ v.observacoes }}</div>{% endif %}
+</div>
+<h2>Manutenção preventiva</h2>
+<div class="tbl"><table>
+<tr><th>Serviço</th><th class="esconde-cel">Intervalo</th><th class="esconde-cel">Última</th><th>Próxima</th><th>Situação</th><th></th></tr>
+{% for p in planos %}
+<tr><td>{{ p.servico }}</td>
+<td class="esconde-cel">{% if p.intervalo_km %}{{ p.intervalo_km|km }} km{% endif %}{% if p.intervalo_km and p.intervalo_dias %} ou {% endif %}{% if p.intervalo_dias %}{{ p.intervalo_dias }} dias{% endif %}</td>
+<td class="esconde-cel">{{ p.ultima_km|km }} km<br><span class="mut">{{ p.ultima_data|dt }}</span></td>
+<td>{% if p.prox_km %}{{ p.prox_km|km }} km{% endif %}{% if p.prox_data %}<br><span class="mut">{{ p.prox_data|dt }}</span>{% endif %}<br><span class="mut">{{ falta(p) }}</span></td>
+<td>{{ sit(p.situacao) }}</td>
+<td><a class="btn peq" href="{{ url_for('manutencao_nova', veiculo=v.id, plano=p.id, tipo='Preventiva') }}">Registrar</a></td></tr>
+{% else %}<tr><td colspan="6" class="mut">Nenhum plano preventivo cadastrado.</td></tr>{% endfor %}
+</table></div>
+<h2>Manutenções</h2>
+<div class="tbl"><table>
+<tr><th>Abertura</th><th>Tipo</th><th>Descrição</th><th class="num">Custo</th><th>Status</th></tr>
+{% for m in manuts %}<tr onclick="location='{{ url_for('manutencao_editar', mid=m.id) }}'" style="cursor:pointer"><td>{{ m.data_abertura|dt }}</td><td>{{ m.tipo }}</td><td>{{ m.descricao|replace('\n',' ') }}</td><td class="num">{{ m.custo|moeda }}</td><td>{{ st_manut(m.status) }}</td></tr>
+{% else %}<tr><td colspan="5" class="mut">Nenhuma manutenção registrada.</td></tr>{% endfor %}
+</table></div>
+<h2>Check lists</h2>
+<div class="tbl"><table>
+<tr><th>Data</th><th>Tipo</th><th class="num">KM</th><th>Responsável</th><th>Situação</th></tr>
+{% for c in checklists %}<tr onclick="location='{{ url_for('checklist_ver', cid=c.id) }}'" style="cursor:pointer"><td>{{ c.data_hora|dt }}</td><td>{{ c.tipo }}</td><td class="num">{{ c.km|km }}</td><td>{{ c.usuario }}</td>
+<td>{% if c.qtd_problemas %}<span class="tag er">{{ c.qtd_problemas }} problema(s)</span>{% else %}<span class="tag ok">OK</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="mut">Nenhum check list.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}
