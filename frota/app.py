@@ -24,7 +24,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "1.0.0"
+VERSAO = "1.1.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
