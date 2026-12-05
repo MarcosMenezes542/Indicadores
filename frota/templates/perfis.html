@@ -1,0 +1,30 @@
+{% extends 'base.html' %}{% block titulo %}Perfis de acesso{% endblock %}
+{% block conteudo %}
+<h1>Cadastros</h1>
+{% include '_abas_cadastro.html' %}
+<form method="post">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<div class="tbl"><table class="matriz">
+<tr><th>Permissão</th><th class="c">Administrador<br><span class="mut">{{ qtd.get('admin',0) }} usuário(s)</span></th><th class="c">Supervisor<br><span class="mut">{{ qtd.get('supervisor',0) }} usuário(s)</span></th><th class="c">Vigilante<br><span class="mut">{{ qtd.get('vigilante',0) }} usuário(s)</span></th></tr>
+<tr class="grupo"><td colspan="4">Configuráveis</td></tr>
+{% for k, nome, desc in PERMISSOES %}<tr><td><b>{{ nome }}</b><div class="mut">{{ desc }}{% if k == 'computador' and not somente_celular %} <b>No momento o acesso pelo computador está liberado para todos em Configurações.</b>{% endif %}</div></td>
+<td class="c">✅</td>
+{% for pf in ('supervisor','vigilante') %}<td class="c"><label class="chave"><input type="checkbox" name="{{ pf }}_{{ k }}" value="1" {{ 'checked' if atual[pf][k] }}><span></span></label></td>{% endfor %}</tr>{% endfor %}
+<tr class="grupo"><td colspan="4">Fixas</td></tr>
+{% for nome, a, s, v in [
+  ('Fazer check list da VTR (com fotos e GPS)', 1, 1, 1),
+  ('Ver os próprios check lists e abastecimentos', 1, 1, 1),
+  ('Ver check lists de toda a equipe', 1, 1, 0),
+  ('Receber alertas de manutenção (pop-up)', 1, 1, 0),
+  ('Consultar veículos e planos preventivos', 1, 1, 0),
+  ('Abrir e atualizar manutenções', 1, 1, 0),
+  ('Relatório de KM rodado', 1, 1, 0),
+  ('Cadastrar veículos e planos preventivos', 1, 0, 0),
+  ('Cadastros (usuários, perfis, tipos, fornecedores, listas)', 1, 0, 0),
+  ('Configurações e backup', 1, 0, 0)] %}
+<tr><td>{{ nome }}</td>{% for x in (a, s, v) %}<td class="c">{{ '✅' if x else '—' }}</td>{% endfor %}</tr>{% endfor %}
+</table></div>
+<br><button class="btn">Salvar permissões</button>
+<p class="mut">As mudanças valem na próxima página que o usuário abrir. O administrador sempre tem acesso completo.</p>
+</form>
+{% endblock %}

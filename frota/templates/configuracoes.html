@@ -14,7 +14,7 @@
   <b>Supervisores e vigilantes só podem acessar pelo celular</b> — computador e tablet ficam liberados apenas para administradores.</label></div>
 <div class="campo"><label style="font-weight:400"><input type="checkbox" name="mapa_externo" value="1" {{ 'checked' if c.mapa_externo == '1' }}>
   <b>Mostrar mapa e link "Abrir no mapa"</b> — usa OpenStreetMap/Google Maps, ou seja, as coordenadas do check list são enviadas a esses serviços ao visualizar. Desmarcado (padrão): as coordenadas ficam só no servidor e aparecem apenas como números.</label></div>
-<div class="campo"><label>Itens do check list (um por linha)</label><textarea name="itens_checklist" rows="16">{{ c.itens_checklist }}</textarea></div>
+<p class="mut">Itens do check list, tipos de combustível, usuários e perfis de acesso ficam em <a href="{{ url_for('cadastros') }}">Cadastros</a>.</p>
 <button class="btn">Salvar configurações</button>
 </form>
 <div class="card">

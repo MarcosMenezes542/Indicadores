@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% block titulo %}{{ 'Novo usuário' if novo else u.nome }}{% endblock %}
+{% block conteudo %}
+<h1>Cadastros</h1>
+{% include '_abas_cadastro.html' %}
+<form method="post" class="card" autocomplete="off">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<h2 style="margin-top:0">{{ 'Novo usuário' if novo else 'Editar usuário' }}</h2>
+<div class="campos">
+  <div class="campo"><label>Nome completo *</label><input name="nome" required value="{{ u.nome or '' }}"></div>
+  <div class="campo"><label>Login (usuário) *</label>{% if novo %}<input name="login" required autocapitalize="none" value="{{ u.login or '' }}" placeholder="ex.: joao.silva">{% else %}<input value="{{ u.login }}" disabled>{% endif %}</div>
+  <div class="campo"><label>Perfil de acesso *</label><select name="perfil" id="perfil">{% for k, n in PERFIS.items() %}<option value="{{ k }}" {{ 'selected' if u.perfil==k }}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Matrícula</label><input name="matricula" value="{{ u.matricula or '' }}"></div>
+  <div class="campo"><label>Telefone</label><input name="telefone" inputmode="tel" value="{{ u.telefone or '' }}" placeholder="(00) 00000-0000"></div>
+  <div class="campo"><label>{{ 'Senha inicial *' if novo else 'Nova senha' }}</label><input name="senha" type="text" {{ 'required' if novo }} minlength="{{ SENHA_MIN }}" placeholder="{{ 'mínimo %d caracteres'|format(SENHA_MIN) if novo else 'deixe em branco para manter' }}" autocomplete="new-password">
+    <div class="mut">{{ 'O usuário troca a senha no primeiro acesso.' if novo else 'Ao redefinir, o usuário troca a senha no próximo acesso.' }}</div></div>
+</div>
+<div class="perfil-info mut" id="perfil-info"></div>
+{% if not novo %}<label><input type="checkbox" name="ativo" value="1" {{ 'checked' if u.ativo }}> Usuário ativo (desmarque para bloquear o acesso)</label><br><br>{% endif %}
+<button class="btn">Salvar</button> <a class="btn sec" href="{{ url_for('usuarios') }}">Voltar</a>
+<a class="btn sec" href="{{ url_for('perfis') }}">Ver permissões dos perfis</a>
+</form>
+{% endblock %}
+{% block scripts %}<script>
+const INFO = {admin: 'Administrador: acesso completo pelo computador, tablet ou celular — cadastros, configurações, valores e painel de gestão.',
+  supervisor: 'Supervisor: check lists, veículos, manutenções, alertas e relatório de KM. Demais permissões em "Perfis de acesso".',
+  vigilante: 'Vigilante: faz check lists (e abastecimentos, se permitido) e vê só os próprios registros.'};
+const sel = document.getElementById('perfil'), info = document.getElementById('perfil-info');
+const upd = () => info.textContent = INFO[sel.value] || ''; sel.addEventListener('change', upd); upd();
+</script>{% endblock %}

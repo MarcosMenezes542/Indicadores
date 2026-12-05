@@ -159,3 +159,24 @@ table.ordenavel thead th:hover{color:var(--txt)}
 table.ordenavel th[data-ord=desc]::after{content:" ▼";font-size:10px}
 table.ordenavel th[data-ord=asc]::after{content:" ▲";font-size:10px}
 details summary{cursor:pointer}
+/* ===== Cadastros ===== */
+.abas{display:flex;gap:4px;border-bottom:2px solid var(--brd);margin:0 0 16px;overflow-x:auto;scrollbar-width:thin}
+.abas a{padding:10px 14px;color:var(--mut);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-2px}
+.abas a:hover{color:var(--txt)}.abas a.ativo{color:var(--txt);border-bottom-color:var(--marca)}
+.cad-grade{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.cad-item{display:flex;gap:14px;background:var(--card);border:1px solid var(--brd);border-radius:12px;padding:16px;text-decoration:none;color:inherit;transition:border-color .15s,box-shadow .15s}
+.cad-item:hover{border-color:var(--marca);box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.cad-ico{font-size:26px;width:46px;height:46px;border-radius:12px;background:#fff4e6;display:flex;align-items:center;justify-content:center;flex:none}
+.cad-desc{font-size:13.5px;color:#4b5563;margin-top:6px}
+.cad-listas{display:grid;gap:16px;grid-template-columns:1fr 2fr}
+@media (max-width:900px){.cad-listas{grid-template-columns:1fr}}
+.matriz td.c,.matriz th.c,td.c,th.c{text-align:center}
+.matriz tr.grupo td{background:#f8fafc;font-weight:700;font-size:12px;text-transform:uppercase;color:var(--mut)}
+tr.inativo td{opacity:.55}
+.perfil-info{background:#f8fafc;border:1px solid var(--brd);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.chave{position:relative;display:inline-block;width:44px;height:24px;cursor:pointer}
+.chave input{opacity:0;width:0;height:0}
+.chave span{position:absolute;inset:0;background:#d1d5db;border-radius:24px;transition:.15s}
+.chave span::before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}
+.chave input:checked+span{background:var(--ok)}.chave input:checked+span::before{transform:translateX(20px)}
+.chave input:focus-visible+span{outline:2px solid var(--marca);outline-offset:2px}

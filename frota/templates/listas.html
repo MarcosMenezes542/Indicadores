@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block titulo %}Combustíveis e check list{% endblock %}
+{% block conteudo %}
+<h1>Cadastros</h1>
+{% include '_abas_cadastro.html' %}
+<form method="post" class="cad-listas">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<div class="card"><h2 style="margin-top:0">Tipos de combustível</h2><p class="mut">Um por linha. Aparecem no registro de abastecimento e no filtro do painel.</p>
+<textarea name="tipos_combustivel" rows="8">{{ combustiveis }}</textarea></div>
+<div class="card"><h2 style="margin-top:0">Itens do check list da VTR</h2><p class="mut">Um por linha, na ordem em que o vigilante confere. Check lists já enviados não mudam.</p>
+<textarea name="itens_checklist" rows="20">{{ itens }}</textarea></div>
+<div style="grid-column:1/-1"><button class="btn">Salvar listas</button></div>
+</form>
+{% endblock %}

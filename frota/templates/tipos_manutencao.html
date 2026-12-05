@@ -1,0 +1,33 @@
+{% extends 'base.html' %}{% block titulo %}Tipos de manutenção{% endblock %}
+{% block conteudo %}
+<h1>Cadastros</h1>
+{% include '_abas_cadastro.html' %}
+<form method="post" class="card">
+<input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="ativo" value="1">
+<h2 style="margin-top:0">Novo tipo de manutenção</h2>
+<div class="campos">
+  <div class="campo"><label>Nome do serviço *</label><input name="nome" required placeholder="Ex.: Troca de pastilhas de freio"></div>
+  <div class="campo"><label>Categoria</label><select name="categoria"><option>Preventiva</option><option>Corretiva</option><option>Ambas</option></select></div>
+  <div class="campo"><label>Intervalo (km)</label><input name="intervalo_km" inputmode="numeric" placeholder="Ex.: 10000"></div>
+  <div class="campo"><label>Intervalo (dias)</label><input name="intervalo_dias" inputmode="numeric" placeholder="Ex.: 180"></div>
+</div>
+<label><input type="checkbox" name="padrao_novos" value="1" checked> Incluir automaticamente nos planos de veículos novos (preventivas com intervalo)</label><br><br>
+<button class="btn">Adicionar</button>
+</form>
+{% for t in lista %}<form method="post" id="t{{ t.id }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ t.id }}"></form>{% endfor %}
+<div class="tbl"><table>
+<tr><th>Serviço</th><th>Categoria</th><th class="num">A cada (km)</th><th class="num">A cada (dias)</th><th class="c" title="Incluir nos planos de veículos novos">Padrão p/ novos</th><th class="c">Ativo</th><th class="num">Veículos com plano</th><th></th></tr>
+{% for t in lista %}{% set fid = 't' ~ t.id %}<tr {{ 'class=inativo' if not t.ativo }}>
+<td><input form="{{ fid }}" name="nome" value="{{ t.nome }}" required></td>
+<td><select form="{{ fid }}" name="categoria">{% for c in ('Preventiva','Corretiva','Ambas') %}<option {{ 'selected' if t.categoria==c }}>{{ c }}</option>{% endfor %}</select></td>
+<td class="num"><input form="{{ fid }}" name="intervalo_km" inputmode="numeric" value="{{ t.intervalo_km or '' }}" style="width:100px"></td>
+<td class="num"><input form="{{ fid }}" name="intervalo_dias" inputmode="numeric" value="{{ t.intervalo_dias or '' }}" style="width:80px"></td>
+<td class="c"><input form="{{ fid }}" type="checkbox" name="padrao_novos" value="1" {{ 'checked' if t.padrao_novos }}></td>
+<td class="c"><input form="{{ fid }}" type="checkbox" name="ativo" value="1" {{ 'checked' if t.ativo }}></td>
+<td class="num">{{ t.veiculos }}</td>
+<td style="white-space:nowrap"><button form="{{ fid }}" class="btn peq">Salvar</button>
+{% if t.categoria != 'Corretiva' and (t.intervalo_km or t.intervalo_dias) and t.ativo %}<button form="{{ fid }}" name="acao" value="aplicar" class="btn sec peq" title="Cria este plano preventivo nos veículos que ainda não têm" onclick="return confirm('Incluir o plano &quot;{{ t.nome }}&quot; em todos os veículos que ainda não têm?')">Aplicar à frota</button>{% endif %}</td></tr>
+{% endfor %}
+</table></div>
+<p class="mut">Os tipos aparecem na hora de registrar uma manutenção. Os <b>preventivos com intervalo</b> viram planos de manutenção dos veículos (o que vencer primeiro, km ou dias, gera o alerta). Alterar o intervalo aqui não muda os planos já criados — ajuste em Veículos → Planos preventivos.</p>
+{% endblock %}

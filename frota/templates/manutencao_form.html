@@ -12,14 +12,17 @@
 </div>
 <div class="campo" id="bloco-planos"><label>Serviços preventivos executados (reinicia a contagem ao concluir)</label>
   <div id="lista-planos" class="mut">Selecione o veículo.</div></div>
+<div class="campo"><label>Tipo de serviço</label><select name="tipo_servico" id="tipo_servico"><option value="">— selecione (opcional) —</option>
+  {% for t in tipos_serv %}<option value="{{ t.nome }}" data-cat="{{ t.categoria }}" {{ 'selected' if m.tipo_servico == t.nome }}>{{ t.nome }}</option>{% endfor %}</select>
+  <div class="mut">Lista em Cadastros → Tipos de manutenção.</div></div>
 <div class="campo"><label>Descrição do serviço</label><textarea name="descricao" placeholder="Ex.: troca de óleo 5W30 e filtro; ou: pastilhas de freio dianteiras">{{ m.descricao or '' }}</textarea></div>
 <div class="campos">
   <div class="campo"><label>Data de abertura</label><input type="date" name="data_abertura" value="{{ m.data_abertura or '' }}"></div>
   <div class="campo"><label>Status</label><select name="status" id="status">{% for s in STATUS_MANUT %}<option {{ 'selected' if m.status==s }}>{{ s }}</option>{% endfor %}</select></div>
   <div class="campo"><label>Data de conclusão</label><input type="date" name="data_conclusao" value="{{ m.data_conclusao or '' }}"></div>
   <div class="campo"><label>KM no serviço</label><input name="km" id="km" inputmode="numeric" value="{{ m.km or '' }}"></div>
-  <div class="campo"><label>Oficina / fornecedor</label><input name="oficina" value="{{ m.oficina or '' }}"></div>
-  {% if user.perfil == 'admin' %}<div class="campo"><label>Supervisor responsável</label><select name="supervisor_id" id="supervisor"><option value="">— o do veículo —</option>
+  <div class="campo"><label>Oficina / fornecedor</label><input name="oficina" list="lista-oficinas" value="{{ m.oficina or '' }}"><datalist id="lista-oficinas">{% for o in oficinas %}<option value="{{ o }}">{% endfor %}</datalist></div>
+  {% if ver_valores %}<div class="campo"><label>Supervisor responsável</label><select name="supervisor_id" id="supervisor"><option value="">— o do veículo —</option>
     {% for s in supervisores %}<option value="{{ s.id }}" {{ 'selected' if m.supervisor_id|string == s.id|string }}>{{ s.nome }}</option>{% endfor %}</select></div>
   <div class="campo"><label>Custo (R$)</label><input name="custo" inputmode="decimal" value="{{ ('%.2f'|format(m.custo|float)).replace('.', ',') if m.custo else '' }}"></div>{% endif %}
 </div>

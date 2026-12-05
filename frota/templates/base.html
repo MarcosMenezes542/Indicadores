@@ -43,13 +43,13 @@
     <div class="sec-tit">Operação</div>
     <a href="{{ url_for('inicio') }}" class="{{ 'ativo' if ep=='inicio' }}">{{ ico('inicio') }}<span>Início</span></a>
     <a href="{{ url_for('checklist_novo') }}" class="{{ 'ativo' if ep=='checklist_novo' }}">{{ ico('novo') }}<span>Novo check list</span></a>
-    <a href="{{ url_for('abastecimento_novo') }}" class="{{ 'ativo' if ep=='abastecimento_novo' }}">{{ ico('bomba') }}<span>Registrar abastecimento</span></a>
+    {% if pode('abastecer') %}<a href="{{ url_for('abastecimento_novo') }}" class="{{ 'ativo' if ep=='abastecimento_novo' }}">{{ ico('bomba') }}<span>Registrar abastecimento</span></a>{% endif %}
     <a href="{{ url_for('checklists') }}" class="{{ 'ativo' if ep in ('checklists','checklist_ver') }}">{{ ico('lista') }}<span>Check lists</span></a>
     {% if user.perfil in ('admin','supervisor') %}
     <div class="sec-tit">Frota</div>
     <a href="{{ url_for('veiculos') }}" class="{{ 'ativo' if ep.startswith('veiculo') }}">{{ ico('carro') }}<span>Veículos</span></a>
     <a href="{{ url_for('manutencoes') }}" class="{{ 'ativo' if ep.startswith('manutenc') }}">{{ ico('chave') }}<span>Manutenções</span> <span class="badge" id="badge-alertas" style="display:none"></span></a>
-    {% if user.perfil == 'admin' %}
+    {% if ver_valores %}
     <a href="{{ url_for('abastecimentos') }}" class="{{ 'ativo' if ep in ('abastecimentos','abastecimento_editar') }}">{{ ico('bomba') }}<span>Abastecimentos</span></a>
     <div class="sec-tit">Gestão</div>
     <a href="{{ url_for('gestao') }}" class="{{ 'ativo' if ep=='gestao' }}">{{ ico('cifrao') }}<span>Gestão de custos</span></a>
@@ -58,7 +58,7 @@
     {% endif %}
     {% if user.perfil == 'admin' %}
     <div class="sec-tit">Administração</div>
-    <a href="{{ url_for('usuarios') }}" class="{{ 'ativo' if ep=='usuarios' }}">{{ ico('usuarios') }}<span>Usuários</span></a>
+    <a href="{{ url_for('cadastros') }}" class="{{ 'ativo' if ep in ('cadastros','usuarios','usuario_novo','usuario_editar','perfis','tipos_manutencao','fornecedores','listas') }}">{{ ico('usuarios') }}<span>Cadastros</span></a>
     <a href="{{ url_for('configuracoes') }}" class="{{ 'ativo' if ep=='configuracoes' }}">{{ ico('config') }}<span>Configurações</span></a>
     {% endif %}
   </nav>

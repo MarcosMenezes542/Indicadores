@@ -1,0 +1,25 @@
+{% extends 'base.html' %}{% block titulo %}Cadastros{% endblock %}
+{% block conteudo %}
+<h1>Cadastros</h1>
+{% include '_abas_cadastro.html' %}
+<div class="cad-grade">
+  <a class="cad-item" href="{{ url_for('usuarios') }}"><div class="cad-ico">👤</div><div><b>Usuários</b>
+    <div class="mut">{{ n.usuarios }} ativo(s) · {{ por_perfil.get('admin',0) }} admin, {{ por_perfil.get('supervisor',0) }} supervisor(es), {{ por_perfil.get('vigilante',0) }} vigilante(s)</div>
+    <div class="cad-desc">Cadastre quem acessa o sistema, defina o perfil, redefina senhas e desative quem saiu da empresa.</div></div></a>
+  <a class="cad-item" href="{{ url_for('perfis') }}"><div class="cad-ico">🔐</div><div><b>Perfis de acesso</b>
+    <div class="mut">Administrador, Supervisor e Vigilante</div>
+    <div class="cad-desc">Escolha o que supervisores e vigilantes podem fazer: abastecimentos, acesso pelo computador, ver valores.</div></div></a>
+  <a class="cad-item" href="{{ url_for('veiculos') }}"><div class="cad-ico">🚓</div><div><b>Veículos</b>
+    <div class="mut">{{ n.veiculos }} em uso</div>
+    <div class="cad-desc">Viaturas, placas, KM, supervisor responsável e planos de manutenção preventiva.</div></div></a>
+  <a class="cad-item" href="{{ url_for('tipos_manutencao') }}"><div class="cad-ico">🔧</div><div><b>Tipos de manutenção</b>
+    <div class="mut">{{ n.tipos }} tipo(s) ativo(s)</div>
+    <div class="cad-desc">Serviços preventivos (com intervalo em km/dias) e corretivos usados nos lançamentos.</div></div></a>
+  <a class="cad-item" href="{{ url_for('fornecedores') }}"><div class="cad-ico">🏪</div><div><b>Oficinas e postos</b>
+    <div class="mut">{{ n.fornecedores }} cadastrado(s)</div>
+    <div class="cad-desc">Oficinas, postos de combustível, borracharias e fornecedores, com contato.</div></div></a>
+  <a class="cad-item" href="{{ url_for('listas') }}"><div class="cad-ico">📋</div><div><b>Combustíveis e check list</b>
+    <div class="mut">{{ n.combustiveis }} combustível(is) · {{ n.itens }} item(ns) no check list</div>
+    <div class="cad-desc">Tipos de combustível e os itens que o vigilante confere no check list da VTR.</div></div></a>
+</div>
+{% endblock %}

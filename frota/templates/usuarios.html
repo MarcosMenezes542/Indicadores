@@ -1,26 +1,28 @@
 {% extends 'base.html' %}{% block titulo %}Usuários{% endblock %}
 {% block conteudo %}
-<h1>Usuários</h1>
-<form method="post" class="card">
-<input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="criar">
-<h2 style="margin-top:0">Novo usuário</h2>
-<div class="campos">
-  <div class="campo"><label>Nome</label><input name="nome" required></div>
-  <div class="campo"><label>Login</label><input name="login" required autocapitalize="none"></div>
-  <div class="campo"><label>Senha inicial</label><input name="senha" type="text" minlength="8" required></div>
-  <div class="campo"><label>Perfil</label><select name="perfil">{% for k, n in PERFIS.items() %}<option value="{{ k }}" {{ 'selected' if k=='vigilante' }}>{{ n }}</option>{% endfor %}</select></div>
-</div>
-<button class="btn">Criar usuário</button>
-<p class="mut">Vigilante: só faz e consulta os próprios check lists. Supervisor: check lists, manutenções, veículos e relatórios. Administrador: tudo, incluindo cadastros e configurações. <b>Supervisores e vigilantes acessam somente pelo celular</b>; computador e tablet só para administradores (ajustável em Configurações).</p>
+<div class="acoes"><h1 style="margin:0;flex:1">Cadastros</h1><a class="btn" href="{{ url_for('usuario_novo') }}">+ Novo usuário</a></div>
+{% include '_abas_cadastro.html' %}
+<form class="filtros card">
+  <div><label>Perfil</label><select name="perfil" onchange="this.form.submit()"><option value="">Todos</option>
+    {% for k, n in PERFIS.items() %}<option value="{{ k }}" {{ 'selected' if a.get('perfil')==k }}>{{ n }}</option>{% endfor %}</select></div>
+  <div><label>Situação</label><select name="situacao" onchange="this.form.submit()">
+    <option value="">Ativos</option><option value="inativos" {{ 'selected' if a.get('situacao')=='inativos' }}>Inativos</option>
+    <option value="todos" {{ 'selected' if a.get('situacao')=='todos' }}>Todos</option></select></div>
+  <div style="flex:1"><label>Buscar</label><input type="search" id="busca" placeholder="Nome, login, matrícula…"></div>
 </form>
-{% for u in lista %}<form method="post" id="u{{ u.id }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="editar"><input type="hidden" name="id" value="{{ u.id }}"></form>{% endfor %}
-<div class="tbl"><table>
-<tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Ativo</th><th>Nova senha</th><th></th></tr>
-{% for u in lista %}{% set fid = 'u' ~ u.id %}<tr>
-<td><input form="{{ fid }}" name="nome" value="{{ u.nome }}"></td><td>{{ u.login }}</td>
-<td><select form="{{ fid }}" name="perfil">{% for k, n in PERFIS.items() %}<option value="{{ k }}" {{ 'selected' if u.perfil==k }}>{{ n }}</option>{% endfor %}</select></td>
-<td style="text-align:center"><input form="{{ fid }}" type="checkbox" name="ativo" value="1" {{ 'checked' if u.ativo }}></td>
-<td><input form="{{ fid }}" name="senha" placeholder="(manter)" style="width:120px"></td>
-<td><button form="{{ fid }}" class="btn peq">Salvar</button></td></tr>{% endfor %}
+<div class="tbl"><table id="tab">
+<tr><th>Nome</th><th>Login</th><th>Perfil</th><th class="esconde-cel">Matrícula</th><th class="esconde-cel">Telefone</th><th class="esconde-cel">Veículos sob responsabilidade</th><th>Situação</th></tr>
+{% for u in lista %}<tr onclick="location='{{ url_for('usuario_editar', uid=u.id) }}'" style="cursor:pointer">
+<td><b>{{ u.nome }}</b>{% if u.trocar_senha %} <span class="tag av" title="Ainda não trocou a senha inicial">senha provisória</span>{% endif %}</td>
+<td>{{ u.login }}</td><td><span class="tag {{ {'admin':'er','supervisor':'in','vigilante':'ne'}[u.perfil] }}">{{ PERFIS[u.perfil] }}</span></td>
+<td class="esconde-cel">{{ u.matricula or '' }}</td><td class="esconde-cel">{{ u.telefone or '' }}</td>
+<td class="esconde-cel">{{ veic_sup.get(u.id, '') }}</td>
+<td>{% if u.ativo %}<span class="tag ok">Ativo</span>{% else %}<span class="tag ne">Inativo</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="mut">Nenhum usuário encontrado.</td></tr>{% endfor %}
 </table></div>
+<p class="mut">Clique em um usuário para editar, trocar o perfil, redefinir a senha ou desativar. Usuários desativados não conseguem entrar, mas o histórico deles é mantido.</p>
 {% endblock %}
+{% block scripts %}<script>
+document.getElementById('busca').addEventListener('input', e => { const q = e.target.value.toLowerCase();
+  [...document.querySelectorAll('#tab tr')].slice(1).forEach(r => r.hidden = q && !r.textContent.toLowerCase().includes(q)); });
+</script>{% endblock %}

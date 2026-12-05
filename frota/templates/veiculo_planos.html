@@ -13,7 +13,7 @@
 <td><input name="ukm_{{ p.id }}" inputmode="numeric" value="{{ p.ultima_km if p.ultima_km is not none else '' }}" style="width:110px"></td>
 <td><input type="date" name="udata_{{ p.id }}" value="{{ p.ultima_data or '' }}"></td>
 <td style="text-align:center"><input type="checkbox" name="excluir_{{ p.id }}" value="1"></td></tr>{% endfor %}
-<tr style="background:#f0f9ff"><td><input name="novo_servico" placeholder="+ Novo serviço"></td>
+<tr style="background:#f0f9ff"><td><input name="novo_servico" list="lista-tipos" placeholder="+ Novo serviço"><datalist id="lista-tipos">{% for n in tipos_prev %}<option value="{{ n }}">{% endfor %}</datalist></td>
 <td><input name="novo_ikm" inputmode="numeric" style="width:110px"></td><td><input name="novo_idias" inputmode="numeric" style="width:90px"></td>
 <td><input name="novo_ukm" inputmode="numeric" placeholder="{{ v.km_atual }}" style="width:110px"></td><td><input type="date" name="novo_udata" value="{{ hoje }}"></td><td></td></tr>
 </table></div><br>

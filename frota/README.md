@@ -20,14 +20,14 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 | **Abastecimentos (celular)** | Supervisor e vigilante registram cada abastecimento pelo celular: VTR, data, KM, litros, valor pago, combustível e posto. Bloqueia KM menor que o anterior. |
 | **Supervisor responsável** | Cada veículo tem um supervisor responsável; os gastos de combustível e manutenção entram na conta dele. |
 | **Painel de gestão (só administrador)** | Gráficos e totais por mês, veículo e supervisor: gasto, litros, km rodado, custo por km, consumo (km/l) e preço médio do litro, com comparação ao período anterior, filtros e exportação para Excel. |
-| **Usuários e perfis** | Administrador, Supervisor e Vigilante. |
+| **Cadastros (administrador)** | Aba única com: **usuários** (perfil, matrícula, telefone, senha, ativar/desativar), **perfis de acesso** (o que supervisor e vigilante podem fazer: abastecimentos, acesso pelo computador, ver valores), **veículos**, **tipos de manutenção** (preventivos com intervalo em km/dias e corretivos, com opção de aplicar à frota toda), **oficinas e postos**, **tipos de combustível** e **itens do check list**. |
 | **Localização GPS** | Cada check list registra onde o celular estava (latitude/longitude e precisão), com mapa e link para o Google Maps. Pode ser opcional ou obrigatório (Configurações). |
 | **Uso em rua (4G)** | Rascunho do check list salvo no celular (não perde nada se o sinal cair), aviso de sem internet e fotos reduzidas automaticamente. |
 | **Backup** | Automático 1x por dia em `dados/backups` (mantém 60) e botão de backup manual. |
 
 ### Perfis
 - **Vigilante**: faz check list e registra abastecimentos; vê apenas os próprios registros.
-- **Supervisor**: tudo do vigilante + veículos, manutenções, alertas e relatório de KM (sem valores em R$).
+- **Supervisor**: tudo do vigilante + veículos, manutenções, alertas e relatório de KM (sem valores em R$, a não ser que o administrador libere em Cadastros → Perfis de acesso).
 - **Administrador**: tudo + painel de gestão com gráficos e valores, abastecimentos, cadastro de veículos, planos preventivos, usuários e configurações.
 
 ## Onde ficam os dados
