@@ -201,7 +201,7 @@ Info 'Aguardando o sistema iniciar...'
 $no_ar = $false
 for ($i = 0; $i -lt 40; $i++) {
     try {
-        $r = Invoke-WebRequest -Uri "http://localhost:$Porta/login" -UseBasicParsing -TimeoutSec 3
+        $r = Invoke-WebRequest -Uri "http://127.0.0.1:$Porta/login" -UseBasicParsing -TimeoutSec 3
         if ($r.StatusCode -eq 200) { $no_ar = $true; break }
     } catch {}
     Start-Sleep -Seconds 2
