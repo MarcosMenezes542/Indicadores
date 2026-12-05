@@ -25,6 +25,15 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 | **Uso em rua (4G)** | Rascunho do check list salvo no celular (não perde nada se o sinal cair), aviso de sem internet e fotos reduzidas automaticamente. |
 | **Backup** | Automático 1x por dia em `dados/backups` (mantém 60) e botão de backup manual. |
 
+### Painel (menu Gestão → Painel)
+
+Visão geral com **indicadores** (gasto total, combustível, manutenção, KM rodado, custo por km, consumo médio,
+veículos, check lists, manutenções em aberto e preventivas vencidas) e **gráficos**: gasto e KM por veículo,
+KM e gastos por mês, custo por km, litros por veículo, manutenções por tipo de serviço e por situação,
+preventivas por veículo, check lists por mês e por veículo e itens com mais problemas.
+**Filtros:** veículo, mês e tipo de manutenção (preventiva, corretiva ou um tipo de serviço específico).
+Visível apenas para perfis com a permissão de valores (administrador, por padrão).
+
 ### Excluir registros e impressão
 
 - **Excluir (somente administrador):** botão 🗑 em check list (apaga também itens e fotos), manutenção,

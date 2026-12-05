@@ -1,0 +1,98 @@
+{% extends 'base.html' %}{% block titulo %}Painel{% endblock %}
+{% macro num(v, casas=1) %}{{ ('{:,.%df}'|format(casas)).format(v).replace(',', 'X').replace('.', ',').replace('X', '.') }}{% endmacro %}
+{% block conteudo %}
+{% set k = d.kpis %}
+<div class="acoes gr-topo"><div style="flex:1;min-width:220px"><h1 style="margin:0">Painel</h1>
+<div class="mut">{{ mes_txt|capitalize if mes_txt else 'Últimos 12 meses' }} ({{ d.de|dt }} a {{ d.ate|dt }}){% for v in veiculos if v.id == vid %} · {{ v.prefixo }}{% endfor %}{% if tipo %} · {{ tipo[2:] if tipo.startswith('s:') else 'Manutenção ' ~ tipo|lower }}{% endif %}</div></div>
+{% if pode('imprimir') %}<button class="btn sec" type="button" onclick="print()">🖨 Imprimir</button>{% endif %}</div>
+
+<form class="card gr-filtros" id="filtros">
+  <div><label>Veículo</label><select name="veiculo" onchange="this.form.submit()"><option value="">Todos os veículos</option>
+    {% for v in veiculos %}<option value="{{ v.id }}" {{ 'selected' if vid == v.id }}>{{ v.prefixo }} · {{ v.placa }}</option>{% endfor %}</select></div>
+  <div><label>Mês</label><select name="mes" onchange="this.form.submit()"><option value="">Últimos 12 meses</option>
+    {% for m, nome in meses %}<option value="{{ m }}" {{ 'selected' if mes == m }}>{{ nome }}</option>{% endfor %}</select></div>
+  <div><label>Tipo de manutenção</label><select name="tipo" onchange="this.form.submit()"><option value="">Todos</option>
+    <option value="Preventiva" {{ 'selected' if tipo == 'Preventiva' }}>Preventivas</option>
+    <option value="Corretiva" {{ 'selected' if tipo == 'Corretiva' }}>Corretivas</option>
+    {% if servicos %}<optgroup label="Tipo de serviço">{% for s in servicos %}<option value="s:{{ s }}" {{ 'selected' if tipo == 's:' ~ s }}>{{ s }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
+  <div class="gr-botoes"><noscript><button class="btn">Aplicar</button></noscript>
+    {% if vid or mes or tipo %}<a class="btn sec" href="{{ url_for('painel') }}">Limpar filtros</a>{% endif %}</div>
+</form>
+{% if not d.com_comb %}<div class="flash aviso">Filtro de tipo de manutenção ativo: os gastos mostram só essa manutenção (combustível não entra).</div>{% endif %}
+
+<h2 class="pn-tit">Indicadores</h2>
+<div class="gr-kpis pn-kpis">
+  <div class="gr-kpi destaque"><div class="l">Gasto total</div><div class="n">{{ k.gasto|moeda }}</div><div class="gr-mini">Combustível + manutenção</div></div>
+  {% if d.com_comb %}<div class="gr-kpi"><div class="l"><span class="gr-sw" style="background:#257de0"></span>Combustível</div><div class="n">{{ k.comb|moeda }}</div><div class="mut gr-mini">{{ num(k.litros) }} L · {{ k.abastecimentos }} abastecimento(s)</div></div>{% endif %}
+  <div class="gr-kpi"><div class="l"><span class="gr-sw" style="background:#f47230"></span><span class="gr-sw" style="background:#00b894;margin-left:-3px"></span>Manutenção</div><div class="n">{{ k.manut|moeda }}</div><div class="mut gr-mini">Ordens concluídas no período</div></div>
+  <div class="gr-kpi"><div class="l">KM rodado</div><div class="n">{{ k.km|km }} km</div><div class="mut gr-mini">Custo por km: {{ k.custo_km|moeda if k.custo_km else '-' }}</div></div>
+  {% if d.com_comb %}<div class="gr-kpi"><div class="l">Consumo médio</div><div class="n">{{ num(k.consumo) ~ ' km/l' if k.consumo else '-' }}</div><div class="mut gr-mini">Preço médio do litro: {{ k.preco_litro|moeda if k.preco_litro else '-' }}</div></div>{% endif %}
+  <div class="gr-kpi"><div class="l">Veículos</div><div class="n">{{ k.veiculos }}</div><div class="mut gr-mini">{{ k.ativos }} ativo(s) · {{ k.em_manut }} em manutenção</div></div>
+  <div class="gr-kpi"><div class="l">Check lists</div><div class="n">{{ k.checklists }}</div><div class="mut gr-mini">{{ k.chk_problema }} com problema{% if k.pct_ok is not none %} · {{ num(k.pct_ok, 0) }}% OK{% endif %}</div></div>
+  <div class="gr-kpi"><div class="l">Manutenções em aberto</div><div class="n" {% if k.abertas %}style="color:#c2410c"{% endif %}>{{ k.abertas }}</div><div class="mut gr-mini">Abertas ou em andamento (hoje)</div></div>
+  {% if d.mostra_prev %}<div class="gr-kpi"><div class="l">Preventivas</div><div class="n" {% if k.vencidas %}style="color:#b91c1c"{% endif %}>{{ k.vencidas }} vencida(s)</div><div class="mut gr-mini">{{ k.proximas }} próxima(s) · {{ k.prev_ok }} em dia (hoje)</div></div>{% endif %}
+</div>
+
+{% set leg_gasto %}<div class="gr-legenda">{% if d.com_comb %}<span><i style="background:#257de0"></i>Combustível</span>{% endif %}<span><i style="background:#f47230"></i>Preventiva</span><span><i style="background:#00b894"></i>Corretiva</span></div>{% endset %}
+{% set leg_chk %}<div class="gr-legenda"><span><i style="background:#257de0"></i>Sem problema</span><span><i style="background:#f47230"></i>Com problema</span></div>{% endset %}
+
+<h2 class="pn-tit">Veículos e KM</h2>
+<div class="gr-grade">
+  <div class="card gr-card"><h3>Valor total gasto por veículo</h3>{{ leg_gasto }}<div id="g-gasto-veic" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>KM rodado por veículo</h3><div id="g-km-veic" class="gr-area"></div></div>
+  <div class="card gr-card largo"><h3>KM rodado por mês</h3><div class="mut gr-sub">12 meses até {{ d.meses_ref[1][5:] }}/{{ d.meses_ref[1][:4] }}</div><div id="g-km-mes" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Custo por km rodado</h3><div class="mut gr-sub">Gasto ÷ km rodado. Quanto menor, melhor.</div><div id="g-ckm" class="gr-area"></div></div>
+  {% if d.com_comb %}<div class="card gr-card"><h3>Litros abastecidos por veículo</h3><div id="g-litros" class="gr-area"></div></div>{% endif %}
+</div>
+
+<h2 class="pn-tit">Gastos</h2>
+<div class="gr-grade">
+  <div class="card gr-card largo"><h3>Gastos por mês</h3><div class="mut gr-sub">12 meses até {{ d.meses_ref[1][5:] }}/{{ d.meses_ref[1][:4] }}</div>{{ leg_gasto }}<div id="g-gasto-mes" class="gr-area"></div></div>
+</div>
+
+<h2 class="pn-tit">Manutenções</h2>
+<div class="gr-grade">
+  <div class="card gr-card"><h3>Valor gasto por tipo de manutenção</h3><div class="mut gr-sub">Manutenções abertas no período.</div><div id="g-serv-valor" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Quantidade por tipo de manutenção</h3><div class="mut gr-sub">Manutenções abertas no período.</div><div id="g-serv-qtd" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Manutenções por situação</h3><div class="mut gr-sub">Abertas no período.</div><div id="g-status" class="gr-area"></div></div>
+  {% if d.mostra_prev %}<div class="card gr-card"><h3>Preventivas por veículo (hoje)</h3><div class="gr-legenda"><span><i style="background:#d92d20"></i>Vencida</span><span><i style="background:#f47230"></i>Próxima</span><span><i style="background:#00b894"></i>Em dia</span></div><div id="g-prev" class="gr-area"></div></div>{% endif %}
+</div>
+
+<h2 class="pn-tit">Check lists</h2>
+<div class="gr-grade">
+  <div class="card gr-card largo"><h3>Check lists por mês</h3><div class="mut gr-sub">12 meses até {{ d.meses_ref[1][5:] }}/{{ d.meses_ref[1][:4] }}</div>{{ leg_chk }}<div id="g-chk-mes" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Check lists por veículo</h3>{{ leg_chk }}<div id="g-chk-veic" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Itens com mais problemas</h3><div class="mut gr-sub">Itens marcados como "Problema" no período.</div><div id="g-itens" class="gr-area"></div></div>
+</div>
+<p class="mut">Gastos com manutenção entram pelo custo das ordens <b>concluídas</b>, na data de conclusão. KM rodado = maior leitura do odômetro no período − última leitura anterior (check lists, abastecimentos e manutenções). Consumo médio = km rodado ÷ litros abastecidos no período (aproximado). Situação das preventivas e manutenções em aberto refletem o dia de hoje.</p>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='graficos.js') }}"></script>
+<script>
+(() => {
+  const G = {{ d.graficos|tojson }}, COMB = {{ 'true' if d.com_comb else 'false' }};
+  const AZUL = '#257de0', LARANJA = '#f47230', VERDE = '#00b894', VERMELHO = '#d92d20';
+  const SERIES = [{nome: 'Combustível', cor: AZUL}, {nome: 'Preventiva', cor: LARANJA}, {nome: 'Corretiva', cor: VERDE}];
+  const CHK = [{nome: 'Sem problema', cor: AZUL}, {nome: 'Com problema', cor: LARANJA}];
+  const $ = id => document.getElementById(id);
+  const kmf = v => Math.round(v).toLocaleString('pt-BR') + ' km';
+  const kmc = v => v >= 1e4 ? (v / 1e3).toLocaleString('pt-BR', {maximumFractionDigits: 0}) + ' mil km' : kmf(v);
+  const qtd = v => (+v).toLocaleString('pt-BR', {maximumFractionDigits: 1});
+  const rs = v => v.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+  const desenhar = (id, fn, o) => { if ($(id)) Graficos[fn]($(id), o); };
+  desenhar('g-gasto-veic', 'barras', {linhas: G.gasto_veic, series: SERIES, vazio: 'Nenhum gasto no período.'});
+  desenhar('g-km-veic', 'barras', {linhas: G.km_veic, series: [{nome: 'KM rodado', cor: AZUL}], formato: kmf, vazio: 'Sem leituras de KM no período.'});
+  desenhar('g-km-mes', 'colunas', {categorias: G.meses, series: [{nome: 'KM rodado', cor: AZUL}], dados: G.km_mes, formato: kmf, formatoCurto: kmc, vazio: 'Sem leituras de KM.'});
+  desenhar('g-ckm', 'barras', {linhas: G.custo_km, series: [{nome: 'Custo por km', cor: AZUL}], formato: rs, vazio: 'Sem km rodado com gasto no período.'});
+  desenhar('g-litros', 'barras', {linhas: G.litros_veic, series: [{nome: 'Litros', cor: AZUL}], formato: v => qtd(v) + ' L', vazio: 'Nenhum abastecimento no período.'});
+  desenhar('g-gasto-mes', 'colunas', {categorias: G.meses, series: SERIES, dados: G.gasto_mes, vazio: 'Nenhum gasto nos últimos 12 meses.'});
+  desenhar('g-serv-valor', 'barras', {linhas: G.servicos_valor, series: [{nome: 'Valor', cor: LARANJA}], vazio: 'Nenhuma manutenção com valor no período.'});
+  desenhar('g-serv-qtd', 'barras', {linhas: G.servicos_qtd, series: [{nome: 'Manutenções', cor: LARANJA}], formato: qtd, vazio: 'Nenhuma manutenção no período.'});
+  desenhar('g-status', 'barras', {linhas: G.status, series: [{nome: 'Manutenções', cor: AZUL}], formato: qtd, vazio: 'Nenhuma manutenção no período.'});
+  desenhar('g-prev', 'barras', {linhas: G.prev_veic, series: [{nome: 'Vencida', cor: VERMELHO}, {nome: 'Próxima', cor: LARANJA}, {nome: 'Em dia', cor: VERDE}], formato: qtd, vazio: 'Nenhum plano preventivo cadastrado.'});
+  desenhar('g-chk-mes', 'colunas', {categorias: G.meses, series: CHK, dados: G.chk_mes, formato: qtd, vazio: 'Nenhum check list.'});
+  desenhar('g-chk-veic', 'barras', {linhas: G.chk_veic, series: CHK, formato: qtd, vazio: 'Nenhum check list no período.'});
+  desenhar('g-itens', 'barras', {linhas: G.itens, series: [{nome: 'Problemas', cor: LARANJA}], formato: qtd, vazio: 'Nenhum problema registrado no período. 👍'});
+})();
+</script>
+{% endblock %}

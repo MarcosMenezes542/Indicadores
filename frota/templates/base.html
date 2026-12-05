@@ -27,6 +27,7 @@
  'config':'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
  'senha':'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
  'bomba':'<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10"/><path d="M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
+ 'painel':'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
  'cifrao':'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  'sair':'<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>'
 }[n]|safe }}</svg>
@@ -53,6 +54,7 @@
     {% endif %}
     {% if ver_valores or pode('relatorios') %}
     <div class="sec-tit">Gestão</div>
+    {% if ver_valores %}<a href="{{ url_for('painel') }}" class="{{ 'ativo' if ep=='painel' }}">{{ ico('painel') }}<span>Painel</span></a>{% endif %}
     {% if ver_valores %}<a href="{{ url_for('gestao') }}" class="{{ 'ativo' if ep=='gestao' }}">{{ ico('cifrao') }}<span>Gestão de custos</span></a>{% endif %}
     {% if pode('relatorios') %}<a href="{{ url_for('relatorios') }}" class="{{ 'ativo' if ep=='relatorios' }}">{{ ico('grafico') }}<span>Relatórios / KM</span></a>{% endif %}
     {% endif %}

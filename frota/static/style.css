@@ -205,3 +205,7 @@ textarea[readonly]{background:#f8fafc}
  body.sem-imprimir::before{content:"Impressão não permitida para este perfil.";display:block;padding:40px;font:16px sans-serif}
  .form-excluir,.zona-perigo{display:none!important}}
 input.calculado{background:#f1f5f9;font-weight:700;color:var(--txt);cursor:default}
+/* ===== Painel ===== */
+.pn-tit{font-size:16px;text-transform:uppercase;letter-spacing:.04em;color:#555;margin:22px 0 10px;border-bottom:2px solid var(--marca);padding-bottom:4px}
+.pn-kpis .gr-kpi .n{white-space:nowrap}.pn-kpis .gr-kpi.destaque .n{font-size:26px}
+@media(min-width:760px){.pn-kpis .gr-kpi.destaque{grid-column:span 2}}

@@ -79,6 +79,7 @@ const Graficos = (() => {
     const n = o.categorias.length;
     const totais = o.dados.map(c => c.reduce((s, v) => s + (v || 0), 0));
     if (!totais.some(t => t > 0)) return vazio(cont, o.vazio);
+    const fmt = o.formato || brl, fmtCurto = o.formatoCurto || o.formato || compacto;
     const H = 300, m = {t: 24, r: 8, b: 30, l: 70};
     const {svg, w} = svgBase(cont, H);
     const pw = w - m.l - m.r, ph = H - m.t - m.b;
@@ -86,7 +87,7 @@ const Graficos = (() => {
     const y = v => m.t + ph - (v / topo) * ph;
     for (let v = 0; v <= topo + 1e-9; v += passo) {
       el('line', {x1: m.l, x2: w - m.r, y1: y(v), y2: y(v), stroke: v === 0 ? EIXO : GRADE, 'stroke-width': 1}, svg);
-      el('text', {x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'gr-eixo'}, svg, compacto(v));
+      el('text', {x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'gr-eixo'}, svg, fmtCurto(v));
     }
     const banda = pw / n, bw = Math.min(24, banda * 0.6);
     const cols = [];
@@ -105,13 +106,13 @@ const Graficos = (() => {
       if (i % passoRot === 0 || i === n - 1)
         el('text', {x: cx, y: H - m.b + 18, 'text-anchor': 'middle', class: 'gr-eixo'}, svg, cat);
       if (totais[i] > 0 && banda >= 54)
-        el('text', {x: cx, y: y(totais[i]) - 7, 'text-anchor': 'middle', class: 'gr-valor'}, svg, compacto(totais[i]));
+        el('text', {x: cx, y: y(totais[i]) - 7, 'text-anchor': 'middle', class: 'gr-valor'}, svg, fmtCurto(totais[i]));
       const alvo = el('rect', {x: m.l + banda * i, y: m.t, width: banda, height: ph, fill: 'transparent', tabindex: 0,
-        'aria-label': `${cat}: ${brl(totais[i])}`}, svg);
+        'aria-label': `${cat}: ${fmt(totais[i])}`}, svg);
       const mostrar = ev => {
         cols.forEach((c, j) => c.style.opacity = j === i ? 1 : 0.45);
-        const lin = o.series.map((s, k) => ({cor: s.cor, nome: s.nome, valor: brl(o.dados[i][k])}));
-        mostrarDica(ev, cat, lin, 'Total: ' + brl(totais[i]));
+        const lin = o.series.map((s, k) => ({cor: s.cor, nome: s.nome, valor: fmt(o.dados[i][k])}));
+        mostrarDica(ev, cat, lin, o.series.length > 1 ? 'Total: ' + fmt(totais[i]) : '');
       };
       alvo.addEventListener('pointermove', mostrar);
       alvo.addEventListener('focus', () => { const r = alvo.getBoundingClientRect(); mostrar({clientX: r.left + r.width / 2, clientY: r.top + 20}); });

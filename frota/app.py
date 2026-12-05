@@ -10,6 +10,7 @@ import csv
 import io
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -26,7 +27,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "1.6.1"
+VERSAO = "1.7.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -1647,6 +1648,184 @@ def gestao():
                            ant_de=ant_de.isoformat(), ant_ate=ant_ate.isoformat(),
                            PERIODOS=PERIODOS_GESTAO, supervisores=lista_supervisores(db),
                            TIPOS_COMBUSTIVEL=tipos_combustivel(),
+                           veiculos=db.execute("SELECT id, prefixo, placa FROM veiculos ORDER BY prefixo").fetchall())
+
+
+# --------------------------------------------------------------------------- #
+# Painel (visão geral com gráficos de todos os módulos)
+# --------------------------------------------------------------------------- #
+def _fim_do_mes(ym):
+    d = date.fromisoformat(ym + "-01")
+    return ((d + timedelta(days=32)).replace(day=1) - timedelta(days=1)).isoformat()
+
+
+def _rotulo_mes(ym, longo=False):
+    nomes = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+             "novembro", "dezembro"]
+    return f"{nomes[int(ym[5:]) - 1]}/{ym[:4]}" if longo else f"{MESES_ABREV[int(ym[5:]) - 1]}/{ym[2:4]}"
+
+
+def dados_painel(mes=None, vid=None, tipo=None):
+    """Dados do Painel. mes = 'AAAA-MM' (ou None = últimos 12 meses); tipo = '', 'Preventiva', 'Corretiva'
+    ou 's:<tipo de serviço>'. A evolução mensal mostra sempre os 12 meses que terminam no mês escolhido."""
+    db = get_db()
+    fim_ym = mes or date.today().strftime("%Y-%m")
+    meses = [fim_ym]
+    while len(meses) < 12:
+        d = date.fromisoformat(meses[0] + "-01") - timedelta(days=1)
+        meses.insert(0, d.strftime("%Y-%m"))
+    tr_de, tr_ate = meses[0] + "-01", _fim_do_mes(meses[-1])
+    de, ate = (mes + "-01", _fim_do_mes(mes)) if mes else (tr_de, hoje())
+    ate = min(ate, hoje()) if ate > hoje() and de <= hoje() else ate
+    idx = {m: i for i, m in enumerate(meses)}
+    veics = [v for v in db.execute("SELECT * FROM veiculos ORDER BY prefixo") if not vid or v["id"] == vid]
+    nome_v = {v["id"]: v["prefixo"] for v in veics}
+    ids = set(nome_v)
+    servico = tipo[2:] if tipo and tipo.startswith("s:") else None
+    cat = tipo if tipo in ("Preventiva", "Corretiva") else None
+    com_comb = not tipo   # com filtro de tipo de manutenção, os gastos mostram só essa manutenção
+
+    def manut_ok(m):
+        return m["veiculo_id"] in ids and (not cat or m["tipo"] == cat) and (not servico or m["tipo_servico"] == servico)
+
+    gasto_mes = [[0.0, 0.0, 0.0] for _ in meses]
+    gasto_v = {i: [0.0, 0.0, 0.0] for i in ids}
+    litros_v, litros_mes, qtd_abast = {i: 0.0 for i in ids}, [0.0 for _ in meses], 0
+    if com_comb:
+        for a in db.execute("SELECT veiculo_id, data, valor_total, litros FROM abastecimentos WHERE data BETWEEN ? AND ?",
+                            (min(tr_de, de), max(tr_ate, ate))):
+            if a["veiculo_id"] not in ids:
+                continue
+            i = idx.get(a["data"][:7])
+            if i is not None and tr_de <= a["data"] <= tr_ate:
+                gasto_mes[i][0] += a["valor_total"]
+                litros_mes[i] += a["litros"]
+            if de <= a["data"] <= ate:
+                gasto_v[a["veiculo_id"]][0] += a["valor_total"]
+                litros_v[a["veiculo_id"]] += a["litros"]
+                qtd_abast += 1
+    for m in db.execute("SELECT * FROM manutencoes WHERE status = 'Concluída' AND custo > 0 AND data_conclusao BETWEEN ? AND ?",
+                        (min(tr_de, de), max(tr_ate, ate))):
+        if not manut_ok(m):
+            continue
+        pos = 1 if m["tipo"] == "Preventiva" else 2
+        i = idx.get(m["data_conclusao"][:7])
+        if i is not None:
+            gasto_mes[i][pos] += m["custo"]
+        if de <= m["data_conclusao"] <= ate:
+            gasto_v[m["veiculo_id"]][pos] += m["custo"]
+
+    # KM rodado: por veículo no período e por mês (12 meses)
+    km_v = {l["id"]: l["rodado"] for l in km_rodado_periodo(de, ate) if l["id"] in ids}
+    km_mes = [sum(l["rodado"] for l in km_rodado_periodo(m + "-01", _fim_do_mes(m)) if l["id"] in ids) for m in meses]
+
+    # Manutenções abertas no período: por tipo de serviço e por situação
+    por_serv, por_status = {}, {}
+    for m in db.execute("SELECT * FROM manutencoes WHERE data_abertura BETWEEN ? AND ?", (de, ate)):
+        if not manut_ok(m):
+            continue
+        nome = m["tipo_servico"] or f"{m['tipo']} (outros)"
+        x = por_serv.setdefault(nome, {"qtd": 0, "valor": 0.0, "tipo": m["tipo"]})
+        x["qtd"] += 1
+        x["valor"] += m["custo"] or 0
+        por_status[m["status"]] = por_status.get(m["status"], 0) + 1
+    abertas = sum(1 for m in db.execute("SELECT * FROM manutencoes WHERE status IN ('Aberta','Em andamento')")
+                  if manut_ok(m))
+
+    # Check lists
+    chk_v = {i: [0, 0] for i in ids}
+    chk_mes = [[0, 0] for _ in meses]
+    for c in db.execute("SELECT veiculo_id, substr(data_hora,1,10) AS d, qtd_problemas FROM checklists"
+                        " WHERE substr(data_hora,1,10) BETWEEN ? AND ?", (min(tr_de, de), max(tr_ate, ate))):
+        if c["veiculo_id"] not in ids:
+            continue
+        k = 1 if c["qtd_problemas"] else 0
+        i = idx.get(c["d"][:7])
+        if i is not None:
+            chk_mes[i][k] += 1
+        if de <= c["d"] <= ate:
+            chk_v[c["veiculo_id"]][k] += 1
+    itens_prob = {}
+    for r in db.execute("SELECT c.veiculo_id, i.item FROM checklist_itens i JOIN checklists c ON c.id = i.checklist_id"
+                        " WHERE i.status = 'NOK' AND substr(c.data_hora,1,10) BETWEEN ? AND ?", (de, ate)):
+        if r["veiculo_id"] in ids:
+            itens_prob[r["item"]] = itens_prob.get(r["item"], 0) + 1
+
+    # Preventivas: situação atual
+    ant_km, ant_dias = cfg_int("antecedencia_km", 1000), cfg_int("antecedencia_dias", 15)
+    prev_v, prev_tot = {}, {"ok": 0, "proximo": 0, "vencido": 0}
+    if cat != "Corretiva":
+        km_atual = {v["id"]: v["km_atual"] for v in veics}
+        for pl in db.execute("SELECT * FROM planos_preventivos WHERE ativo = 1"):
+            if pl["veiculo_id"] not in ids or (servico and pl["servico"] != servico):
+                continue
+            st = situacao_plano(pl, km_atual[pl["veiculo_id"]], ant_km, ant_dias)["situacao"]
+            prev_v.setdefault(pl["veiculo_id"], {"ok": 0, "proximo": 0, "vencido": 0})[st] += 1
+            prev_tot[st] += 1
+
+    r2 = lambda x: round(x, 2)
+    ordena = lambda lst: sorted(lst, key=lambda x: -sum(x["valores"]))
+    tot_comb = sum(x[0] for x in gasto_v.values())
+    tot_manut = sum(x[1] + x[2] for x in gasto_v.values())
+    kpis = {
+        "veiculos": len(veics), "ativos": sum(1 for v in veics if v["status"] == "Ativo"),
+        "em_manut": sum(1 for v in veics if v["status"] == "Em manutenção"),
+        "km": sum(km_v.values()), "gasto": tot_comb + tot_manut, "comb": tot_comb, "manut": tot_manut,
+        "litros": sum(litros_v.values()), "abastecimentos": qtd_abast,
+        "checklists": sum(sum(x) for x in chk_v.values()), "chk_problema": sum(x[1] for x in chk_v.values()),
+        "abertas": abertas, "vencidas": prev_tot["vencido"], "proximas": prev_tot["proximo"],
+    }
+    kpis["custo_km"] = kpis["gasto"] / kpis["km"] if kpis["km"] else None
+    kpis["preco_litro"] = kpis["comb"] / kpis["litros"] if kpis["litros"] else None
+    kpis["consumo"] = kpis["km"] / kpis["litros"] if kpis["litros"] and kpis["km"] else None
+    kpis["prev_ok"] = prev_tot["ok"]
+    kpis["pct_ok"] = (kpis["checklists"] - kpis["chk_problema"]) / kpis["checklists"] * 100 if kpis["checklists"] else None
+    graficos = {
+        "meses": [_rotulo_mes(m) for m in meses],
+        "gasto_mes": [[r2(x) for x in col] for col in gasto_mes],
+        "km_mes": [[k] for k in km_mes],
+        "chk_mes": chk_mes,
+        "gasto_veic": ordena([{"nome": nome_v[i], "valores": [r2(x) for x in g_]} for i, g_ in gasto_v.items() if sum(g_)]),
+        "km_veic": ordena([{"nome": nome_v[i], "valores": [k]} for i, k in km_v.items() if k]),
+        "litros_veic": ordena([{"nome": nome_v[i], "valores": [r2(l)]} for i, l in litros_v.items() if l]),
+        "custo_km": ordena([{"nome": nome_v[i], "valores": [r2(sum(gasto_v[i]) / km_v[i])]}
+                            for i in ids if km_v.get(i) and sum(gasto_v[i])]),
+        "servicos_valor": ordena([{"nome": k, "valores": [r2(v["valor"])], "extra": f"{v['qtd']} manutenção(ões)"}
+                                  for k, v in por_serv.items() if v["valor"]])[:12],
+        "servicos_qtd": ordena([{"nome": k, "valores": [v["qtd"]]} for k, v in por_serv.items()])[:12],
+        "status": [{"nome": s_, "valores": [por_status[s_]]} for s_ in STATUS_MANUT if por_status.get(s_)],
+        "chk_veic": ordena([{"nome": nome_v[i], "valores": c} for i, c in chk_v.items() if sum(c)]),
+        "itens": ordena([{"nome": k, "valores": [v]} for k, v in itens_prob.items()])[:10],
+        "prev_veic": sorted(({"nome": nome_v[i], "valores": [x["vencido"], x["proximo"], x["ok"]]}
+                             for i, x in prev_v.items()), key=lambda x: (-x["valores"][0], -x["valores"][1])),
+    }
+    return {"kpis": kpis, "graficos": graficos, "de": de, "ate": ate, "meses_ref": (meses[0], meses[-1]),
+            "com_comb": com_comb, "mostra_prev": cat != "Corretiva"}
+
+
+@app.route("/painel")
+@login_required()
+@requer("valores")
+def painel():
+    db = get_db()
+    a = request.args
+    mes = a.get("mes") if re.fullmatch(r"\d{4}-\d{2}", a.get("mes") or "") else None
+    vid = to_int(a.get("veiculo"))
+    servicos = [r[0] for r in db.execute("SELECT nome FROM tipos_manutencao ORDER BY nome")]
+    tipo = a.get("tipo") or ""
+    if tipo not in ("Preventiva", "Corretiva") and not (tipo.startswith("s:") and tipo[2:] in servicos):
+        tipo = ""
+    # Meses disponíveis: do primeiro registro até hoje (no máximo 36)
+    meses, d = [], date.today().replace(day=1)
+    primeiro = db.execute("SELECT MIN(d) FROM (SELECT MIN(data) AS d FROM abastecimentos UNION ALL "
+                          "SELECT MIN(substr(data_hora,1,10)) FROM checklists UNION ALL "
+                          "SELECT MIN(data_abertura) FROM manutencoes)").fetchone()[0] or hoje()
+    while len(meses) < 36 and d.isoformat()[:7] >= primeiro[:7]:
+        meses.append((d.strftime("%Y-%m"), _rotulo_mes(d.strftime("%Y-%m"), True).capitalize()))
+        d = (d - timedelta(days=1)).replace(day=1)
+    d_ = dados_painel(mes, vid, tipo)
+    return render_template("painel.html", d=d_, mes=mes, vid=vid, tipo=tipo, meses=meses, servicos=servicos,
+                           mes_txt=_rotulo_mes(mes, True) if mes else None,
                            veiculos=db.execute("SELECT id, prefixo, placa FROM veiculos ORDER BY prefixo").fetchall())
 
 
