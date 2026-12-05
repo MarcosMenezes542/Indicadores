@@ -27,7 +27,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "2.0.0"
+VERSAO = "2.1.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -214,7 +214,7 @@ PLANOS_PADRAO = [
 
 CONFIG_PADRAO = {
     "empresa": "CMSeg",
-    "antecedencia_km": "1000",
+    "antecedencia_km": "300",
     "antecedencia_dias": "15",
     "itens_checklist": ITENS_CHECKLIST_PADRAO,
     "gps_obrigatorio": "0",
@@ -434,6 +434,10 @@ def init_db():
             for perm, padrao in PERMISSOES_PADRAO.get(chave, {}).items():
                 if conf.get(f"perm_{chave}_{perm}", padrao) == "1":
                     db.execute("INSERT INTO perfil_permissoes (perfil, permissao) VALUES (?,?)", (chave, perm))
+    # Versão 2.1: alerta com 300 km de antecedência (se ainda estiver no padrão antigo de 1000 km)
+    if not db.execute("SELECT 1 FROM config WHERE chave = 'mig_antecedencia_300'").fetchone():
+        db.execute("UPDATE config SET valor = '300' WHERE chave = 'antecedencia_km' AND valor = '1000'")
+        db.execute("INSERT INTO config (chave, valor) VALUES ('mig_antecedencia_300', '1')")
     if not db.execute("SELECT 1 FROM config WHERE chave = 'mig_solicitar_manutencao'").fetchone():
         for pf in ("vigilante", "supervisor"):
             if db.execute("SELECT 1 FROM perfis WHERE chave = ?", (pf,)).fetchone() and not db.execute(
@@ -609,7 +613,7 @@ def situacao_plano(plano, km_atual, ant_km, ant_dias):
 
 def calcular_alertas(veiculo_id=None):
     db = get_db()
-    ant_km, ant_dias = cfg_int("antecedencia_km", 1000), cfg_int("antecedencia_dias", 15)
+    ant_km, ant_dias = cfg_int("antecedencia_km", 300), cfg_int("antecedencia_dias", 15)
     sql = ("SELECT p.*, v.prefixo, v.placa, v.km_atual, v.modelo FROM planos_preventivos p "
            "JOIN veiculos v ON v.id = p.veiculo_id WHERE p.ativo = 1 AND v.status != 'Inativo'")
     params = []
@@ -951,7 +955,7 @@ def veiculo_ver(vid):
     db = get_db()
     v = db.execute("SELECT v.*, s.nome AS supervisor FROM veiculos v LEFT JOIN usuarios s ON s.id = v.supervisor_id"
                    " WHERE v.id = ?", (vid,)).fetchone() or abort(404)
-    ant_km, ant_dias = cfg_int("antecedencia_km", 1000), cfg_int("antecedencia_dias", 15)
+    ant_km, ant_dias = cfg_int("antecedencia_km", 300), cfg_int("antecedencia_dias", 15)
     abast = db.execute("SELECT * FROM abastecimentos WHERE veiculo_id = ? ORDER BY data DESC, id DESC LIMIT 15",
                        (vid,)).fetchall()
     planos = [{**dict(p), **situacao_plano(p, v["km_atual"], ant_km, ant_dias)} for p in db.execute(
@@ -1120,7 +1124,8 @@ def checklist_ver(cid):
     fotos = db.execute("SELECT * FROM checklist_fotos WHERE checklist_id = ?", (cid,)).fetchall()
     anterior = db.execute("SELECT km, data_hora FROM checklists WHERE veiculo_id = ? AND data_hora < ? "
                           "ORDER BY data_hora DESC LIMIT 1", (c["veiculo_id"], c["data_hora"])).fetchone()
-    return render_template("checklist_ver.html", c=c, itens=itens, fotos=fotos, anterior=anterior)
+    alerta_veic = calcular_alertas(c["veiculo_id"]) if request.args.get("enviado") else None
+    return render_template("checklist_ver.html", c=c, itens=itens, fotos=fotos, anterior=anterior, alerta_veic=alerta_veic)
 
 
 # --------------------------------------------------------------------------- #
@@ -1344,7 +1349,7 @@ def _form_manut(m, sel):
     db = get_db()
     veics = db.execute("SELECT * FROM veiculos WHERE status != 'Inativo' OR id = ? ORDER BY prefixo",
                        (m.get("veiculo_id") or 0,)).fetchall()
-    ant_km, ant_dias = cfg_int("antecedencia_km", 1000), cfg_int("antecedencia_dias", 15)
+    ant_km, ant_dias = cfg_int("antecedencia_km", 300), cfg_int("antecedencia_dias", 15)
     planos = {}
     kms = {v["id"]: v["km_atual"] for v in veics}
     for p in db.execute("SELECT * FROM planos_preventivos WHERE ativo = 1 ORDER BY servico"):
@@ -1375,7 +1380,15 @@ SQL_SOLIC = ("SELECT s.*, v.prefixo, v.placa, v.modelo, v.km_atual, u.nome AS us
 def solicitacao_nova():
     db = get_db()
     tipos = [r[0] for r in db.execute("SELECT nome FROM tipos_manutencao WHERE ativo = 1 ORDER BY nome")]
-    sol = {}
+    a = request.args   # vindo do aviso do check list: veículo, KM e serviço já preenchidos
+    sol = {"veiculo_id": a.get("veiculo", ""), "km": a.get("km", "")}
+    if a.get("tipo"):
+        if a["tipo"] in tipos:
+            sol["tipo_servico"] = a["tipo"]
+        else:
+            sol.update(tipo_servico="Outro", tipo_outro=a["tipo"])
+    if a.get("motivo"):
+        sol["motivo"] = a["motivo"]
     if request.method == "POST":
         f = request.form
         sol = dict(f)
@@ -1890,7 +1903,7 @@ def dados_painel(mes=None, vid=None, tipo=None):
             itens_prob[r["item"]] = itens_prob.get(r["item"], 0) + 1
 
     # Preventivas: situação atual
-    ant_km, ant_dias = cfg_int("antecedencia_km", 1000), cfg_int("antecedencia_dias", 15)
+    ant_km, ant_dias = cfg_int("antecedencia_km", 300), cfg_int("antecedencia_dias", 15)
     prev_v, prev_tot = {}, {"ok": 0, "proximo": 0, "vencido": 0}
     if cat != "Corretiva":
         km_atual = {v["id"]: v["km_atual"] for v in veics}
@@ -1959,7 +1972,10 @@ def painel():
         meses.append((d.strftime("%Y-%m"), _rotulo_mes(d.strftime("%Y-%m"), True).capitalize()))
         d = (d - timedelta(days=1)).replace(day=1)
     d_ = dados_painel(mes, vid, tipo)
-    return render_template("painel.html", d=d_, mes=mes, vid=vid, tipo=tipo, meses=meses,
+    alertas = calcular_alertas(vid)
+    pend = db.execute(SQL_SOLIC + " WHERE s.status = 'Pendente'" + (" AND s.veiculo_id = ?" if vid else "")
+                      + " ORDER BY s.data_hora", (vid,) if vid else ()).fetchall()
+    return render_template("painel.html", d=d_, mes=mes, vid=vid, tipo=tipo, meses=meses, alertas=alertas, pend=pend,
                            mes_txt=_rotulo_mes(mes, True) if mes else None,
                            veiculos=db.execute("SELECT id, prefixo, placa FROM veiculos ORDER BY prefixo").fetchall())
 

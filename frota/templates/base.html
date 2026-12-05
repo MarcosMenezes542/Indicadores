@@ -98,12 +98,15 @@ const Menu = {alternar(v){document.body.classList.toggle('menu-aberto', v)}};
 
 {# ================= POP-UP DE ALERTAS DE MANUTENÇÃO ================= #}
 {% if user and pode('alertas') %}
+<button type="button" class="alerta-pisca" id="alerta-pisca" hidden onclick="Alertas.verificar(true)" aria-live="polite">
+  <span class="ap-ico">⚠️</span><span><b id="ap-tit">Manutenção</b><small id="ap-sub"></small></span></button>
 <div class="modal-fundo" id="modal-alertas" role="dialog" aria-modal="true">
-  <div class="modal">
+  <div class="modal modal-alerta">
     <div class="cab"><span class="ico">⚠️</span><div><h3>Atenção: veículos precisam de manutenção</h3>
       <div class="mut" id="ma-resumo"></div></div></div>
     <div class="corpo" id="ma-corpo"></div>
     <div class="rod">
+      <button class="btn sec" id="ma-notif" onclick="Alertas.ativarNotificacoes()" hidden>🔔 Avisar também no Windows</button>
       <button class="btn sec" onclick="Alertas.adiar(60)">Lembrar em 1 hora</button>
       <button class="btn sec" onclick="Alertas.fechar()">Fechar</button>
       <a class="btn" href="{{ url_for('manutencoes') }}">Ver manutenções</a>
@@ -149,22 +152,57 @@ const Alertas = (() => {
       const total = d.qtd_vencidas + d.qtd_corretivas + d.qtd_proximas + (d.qtd_solicitacoes || 0);
       const b = document.getElementById('badge-alertas');
       if (b) { b.style.display = total ? 'inline-block' : 'none'; b.textContent = total; }
+      document.title = (total ? `(${total}) ` : '') + document.title.replace(/^\(\d+\) /, '');
+      const ap = document.getElementById('alerta-pisca');
+      ap.hidden = !total;
+      if (total) {
+        const veics = new Set([...d.preventivas.map(a => a.placa), ...d.corretivas.map(c => c.placa), ...(d.solicitacoes || []).map(s => s.placa)]);
+        document.getElementById('ap-tit').textContent = `${veics.size} veículo(s) precisam de manutenção`;
+        document.getElementById('ap-sub').textContent = [d.qtd_solicitacoes ? `${d.qtd_solicitacoes} solicitação(ões)` : '',
+          d.qtd_vencidas ? `${d.qtd_vencidas} vencida(s)` : '', d.qtd_corretivas ? `${d.qtd_corretivas} corretiva(s)` : '',
+          d.qtd_proximas ? `${d.qtd_proximas} próxima(s)` : ''].filter(Boolean).join(' · ') + ' — toque para ver';
+        ap.classList.toggle('urgente', !!(d.qtd_vencidas || d.qtd_solicitacoes || d.qtd_corretivas));
+      }
       if (!total) return;
       render(d);
       // assinatura: o pop-up reaparece se surgir alerta novo, mesmo após fechar
       assinatura = JSON.stringify([d.preventivas.map(a => a.plano_id + a.situacao), d.corretivas.map(c => c.id), (d.solicitacoes || []).map(s => s.id)]);
+      notificar(d, assinatura);
       const adiado = Number(localStorage.getItem('alertas_adiado') || 0);
       const visto = sessionStorage.getItem('alertas_visto');
       if (forcar || ((visto !== assinatura) && Date.now() > adiado)) modal.classList.add('aberto');
     } catch (e) { /* servidor fora do ar: ignora */ }
+  }
+  // Aviso do Windows (notificação do sistema), só quando surge alerta novo
+  const temNotif = 'Notification' in window && window.isSecureContext;
+  function notificar(d, sig) {
+    const btn = document.getElementById('ma-notif');
+    if (btn) btn.hidden = !(temNotif && Notification.permission === 'default');
+    if (!temNotif || Notification.permission !== 'granted' || localStorage.getItem('alertas_notificado') === sig) return;
+    localStorage.setItem('alertas_notificado', sig);
+    const partes = [];
+    if (d.qtd_solicitacoes) partes.push(`${d.qtd_solicitacoes} solicitação(ões) de manutenção`);
+    if (d.qtd_vencidas) partes.push(`${d.qtd_vencidas} preventiva(s) vencida(s)`);
+    if (d.qtd_corretivas) partes.push(`${d.qtd_corretivas} corretiva(s) pendente(s)`);
+    if (d.qtd_proximas) partes.push(`${d.qtd_proximas} preventiva(s) próxima(s)`);
+    try {
+      const n = new Notification('CMSeg Frota — veículos precisam de manutenção', {body: partes.join(' · '), icon: '{{ url_for("static", filename="apple-touch-icon.png") }}', tag: 'cmseg-alertas'});
+      n.onclick = () => { window.focus(); location.href = '{{ url_for("manutencoes") }}'; };
+    } catch (e) {}
+  }
+  async function ativarNotificacoes() {
+    if (!temNotif) return;
+    const r = await Notification.requestPermission();
+    document.getElementById('ma-notif').hidden = true;
+    if (r === 'granted') { localStorage.removeItem('alertas_notificado'); verificar(); }
   }
   function fechar() { sessionStorage.setItem('alertas_visto', assinatura); modal.classList.remove('aberto'); }
   function adiar(min) { localStorage.setItem('alertas_adiado', Date.now() + min * 60000); fechar(); }
   modal.addEventListener('click', e => { if (e.target === modal) fechar(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
   verificar();
-  setInterval(verificar, 5 * 60 * 1000); // verifica a cada 5 minutos
-  return {verificar, fechar, adiar};
+  setInterval(verificar, 2 * 60 * 1000); // verifica a cada 2 minutos
+  return {verificar, fechar, adiar, ativarNotificacoes};
 })();
 </script>
 {% endif %}

@@ -45,6 +45,18 @@ preventivas por veículo, check lists por mês e por veículo e itens com mais p
 **Filtros:** veículo e mês.
 Visível apenas para perfis com a permissão de valores (administrador, por padrão).
 
+### Alertas de manutenção (pop-up piscando)
+
+- Cada veículo tem planos preventivos (troca de óleo, filtros, pneus…) com intervalo em **KM** e/ou **dias** e a
+  **data e KM da última realização** (Veículos → Planos preventivos, ou automaticamente ao concluir a manutenção).
+- O **KM informado no check list** (e nos abastecimentos) atualiza o veículo. Quando faltar **300 km** (ou 15 dias)
+  para o limite, o serviço vira **próximo**; ao passar, **vencido**. A antecedência é ajustável em Configurações.
+- **Pop-up piscando** no canto da tela (laranja = próximo; vermelho = vencido, corretiva ou solicitação) para quem
+  recebe alertas; o aviso grande também pisca. Opcional: **aviso do Windows** (botão no pop-up).
+- Logo após o check list, o vigilante/supervisor vê um aviso piscando com o que está próximo/vencido daquela
+  VTR e um botão **Solicitar** (já preenchido).
+- Painel: seção **Alertas de manutenção** no topo, com solicitações, vencidas, corretivas e próximas.
+
 ### Solicitação de manutenção (vigilante e supervisor)
 
 No celular, **Solicitar manutenção**: placa do veículo, KM atual, tipo de manutenção desejada (lista de

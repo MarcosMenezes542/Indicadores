@@ -1,8 +1,21 @@
-{% extends 'base.html' %}{% from '_excluir.html' import excluir with context %}{% block titulo %}Check list #{{ c.id }}{% endblock %}
+{% extends 'base.html' %}{% from '_excluir.html' import excluir with context %}{% from '_sit.html' import falta %}{% block titulo %}Check list #{{ c.id }}{% endblock %}
 {% block conteudo %}
 <div class="acoes"><h1 style="margin:0;flex:1">Check list #{{ c.id }} — {{ c.prefixo }}</h1>
   {% if pode('imprimir') %}<button class="btn sec" onclick="print()">🖨 Imprimir</button>{% endif %}
   {{ excluir(url_for('checklist_excluir', cid=c.id), 'Excluir', 'Excluir o check list #' ~ c.id ~ ' com todos os itens e fotos? Esta ação não pode ser desfeita.') }}</div>
+{% if alerta_veic and alerta_veic.preventivas %}
+<div class="card alerta-pos-check">
+  <h2 style="margin-top:0">⚠️ Atenção: {{ c.prefixo }} ({{ c.placa }}) precisa de manutenção</h2>
+  <p class="mut" style="margin-top:-4px">Calculado com o KM informado neste check list ({{ c.km|km }} km).</p>
+  <ul class="alerta-lista">
+  {% for a in alerta_veic.preventivas %}
+    <li class="{{ a.situacao }}"><span>{{ '🔴' if a.situacao == 'vencido' else '🟡' }} <b>{{ a.servico }}</b> — {{ 'VENCIDA' if a.situacao == 'vencido' else 'próxima' }}: {{ falta(a) }}{% if a.prox_km %} <span class="mut">(previsto aos {{ a.prox_km|km }} km)</span>{% endif %}</span>
+      {% if pode('solicitar_manutencao') %}<a class="btn peq" href="{{ url_for('solicitacao_nova', veiculo=c.veiculo_id, km=c.km, tipo=a.servico, motivo='Aviso do sistema no check list #' ~ c.id ~ ': ' ~ a.servico ~ (' vencida' if a.situacao == 'vencido' else ' próxima do limite')) }}">🔧 Solicitar</a>{% endif %}</li>
+  {% endfor %}
+  </ul>
+  <p class="mut" style="margin-bottom:0">{{ 'O administrador também recebeu este alerta.' if not pode('manutencoes') else 'Este alerta também aparece em Manutenções e no Painel.' }}</p>
+</div>
+{% endif %}
 <div class="card campos">
   <div><label>Veículo</label>{{ c.prefixo }} · {{ c.placa }} · {{ c.modelo or '' }}</div>
   <div><label>Data/hora</label>{{ c.data_hora|dt }}</div>
