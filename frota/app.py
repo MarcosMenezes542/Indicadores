@@ -109,6 +109,10 @@ PERFIS = {"admin": "Administrador", "supervisor": "Supervisor", "vigilante": "Vi
 STATUS_VEICULO = ["Ativo", "Em manutenção", "Inativo"]
 STATUS_MANUT = ["Aberta", "Em andamento", "Concluída", "Cancelada"]
 COMBUSTIVEL = ["Reserva", "1/4", "1/2", "3/4", "Cheio"]
+STATUS_GPS = {
+    "ok": "Localização registrada", "negado": "Usuário não permitiu a localização",
+    "indisponivel": "GPS indisponível", "sem_https": "Acesso sem HTTPS (rede local)", "tempo": "GPS não respondeu a tempo",
+}
 FOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic"}
 
 ITENS_CHECKLIST_PADRAO = """Pneus (calibragem e desgaste)
@@ -152,6 +156,7 @@ CONFIG_PADRAO = {
     "antecedencia_km": "1000",
     "antecedencia_dias": "15",
     "itens_checklist": ITENS_CHECKLIST_PADRAO,
+    "gps_obrigatorio": "0",
 }
 
 SCHEMA = """
@@ -194,7 +199,8 @@ CREATE TABLE IF NOT EXISTS checklists (
     km INTEGER NOT NULL,
     combustivel TEXT,
     observacoes TEXT,
-    qtd_problemas INTEGER NOT NULL DEFAULT 0
+    qtd_problemas INTEGER NOT NULL DEFAULT 0,
+    gps_lat REAL, gps_lng REAL, gps_precisao REAL, gps_status TEXT
 );
 CREATE TABLE IF NOT EXISTS checklist_itens (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -259,6 +265,11 @@ def init_db():
     db = sqlite3.connect(DB_PATH)
     db.execute("PRAGMA journal_mode = WAL")
     db.executescript(SCHEMA)
+    # Atualização de bancos criados antes da versão com GPS
+    cols = {r[1] for r in db.execute("PRAGMA table_info(checklists)")}
+    for col, tipo in (("gps_lat", "REAL"), ("gps_lng", "REAL"), ("gps_precisao", "REAL"), ("gps_status", "TEXT")):
+        if col not in cols:
+            db.execute(f"ALTER TABLE checklists ADD COLUMN {col} {tipo}")
     for k, v in CONFIG_PADRAO.items():
         db.execute("INSERT OR IGNORE INTO config (chave, valor) VALUES (?, ?)", (k, v))
     if not db.execute("SELECT 1 FROM usuarios LIMIT 1").fetchone():
@@ -307,6 +318,19 @@ def to_float(v, padrao=None):
         return float(s)
     except ValueError:
         return padrao
+
+
+def ler_gps(f):
+    """Lê a localização enviada pelo celular. Retorna (lat, lng, precisão_m, status)."""
+    lat, lng, prec = to_float(f.get("gps_lat")), to_float(f.get("gps_lng")), to_float(f.get("gps_precisao"))
+    if lat is not None and lng is not None and -90 <= lat <= 90 and -180 <= lng <= 180 and (lat, lng) != (0, 0):
+        return round(lat, 6), round(lng, 6), round(prec, 1) if prec is not None else None, "ok"
+    status = f.get("gps_status", "")
+    return None, None, None, status if status in ("negado", "indisponivel", "sem_https", "tempo") else "indisponivel"
+
+
+def link_mapa(lat, lng):
+    return f"https://www.google.com/maps?q={lat},{lng}" if lat is not None and lng is not None else ""
 
 
 def atualizar_km(db, veiculo_id, km):
@@ -409,7 +433,7 @@ def contexto():
         session["csrf"] = secrets.token_hex(16)
     return {
         "csrf": session["csrf"], "user": g.get("user"), "PERFIS": PERFIS,
-        "empresa": cfg("empresa"), "agora_ano": date.today().year,
+        "empresa": cfg("empresa"), "agora_ano": date.today().year, "STATUS_GPS": STATUS_GPS, "link_mapa": link_mapa,
     }
 
 
@@ -569,7 +593,8 @@ def veiculos():
     for c in alertas["corretivas"]:
         por_veic.setdefault(c["veiculo_id"], {"vencido": 0, "proximo": 0, "corretiva": 0})["corretiva"] += 1
     ultimos = {r["veiculo_id"]: r for r in db.execute(
-        "SELECT veiculo_id, MAX(data_hora) AS data_hora FROM checklists GROUP BY veiculo_id")}
+        "SELECT c.veiculo_id, c.data_hora, c.gps_lat, c.gps_lng FROM checklists c WHERE c.id = "
+        "(SELECT id FROM checklists c2 WHERE c2.veiculo_id = c.veiculo_id ORDER BY data_hora DESC, id DESC LIMIT 1)")}
     return render_template("veiculos.html", veiculos=lista, por_veic=por_veic, ultimos=ultimos)
 
 
@@ -700,13 +725,17 @@ def checklist_novo():
         elif km < v["km_atual"]:
             erro = (f"O KM informado ({fmt_km(km)}) é menor que o último KM registrado da {v['prefixo']} "
                     f"({fmt_km(v['km_atual'])}). Confira o odômetro.")
+        elif cfg("gps_obrigatorio") == "1" and ler_gps(f)[3] != "ok":
+            erro = ("A localização (GPS) é obrigatória para enviar o check list. Ative a localização do celular, "
+                    "permita o acesso quando o navegador pedir e toque em \"Tentar novamente\" no quadro de localização.")
         elif km - v["km_atual"] > 5000 and not f.get("confirma_km"):
             erro = (f"O KM informado é {fmt_km(km - v['km_atual'])} km maior que o último registro. "
                     "Se estiver correto, marque a confirmação e envie novamente.")
         if erro:
             flash(erro, "erro")
             return render_template("checklist_form.html", veiculos=veics, itens=itens, f=f,
-                                   COMBUSTIVEL=COMBUSTIVEL, pedir_confirma="maior que o último" in erro)
+                                   COMBUSTIVEL=COMBUSTIVEL, pedir_confirma="maior que o último" in erro,
+                                   gps_obrigatorio=cfg("gps_obrigatorio") == "1")
 
         respostas, problemas = [], []
         for i, item in enumerate(itens):
@@ -719,10 +748,10 @@ def checklist_novo():
 
         tipo = f.get("tipo") if f.get("tipo") in ("Saída", "Retorno") else "Saída"
         cur = db.execute(
-            "INSERT INTO checklists (veiculo_id, usuario_id, data_hora, tipo, km, combustivel, observacoes, qtd_problemas)"
-            " VALUES (?,?,?,?,?,?,?,?)",
+            "INSERT INTO checklists (veiculo_id, usuario_id, data_hora, tipo, km, combustivel, observacoes, qtd_problemas,"
+            " gps_lat, gps_lng, gps_precisao, gps_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (vid, g.user["id"], agora(), tipo, km, f.get("combustivel"), f.get("observacoes", "").strip(),
-             len(problemas)))
+             len(problemas), *ler_gps(f)))
         cid = cur.lastrowid
         db.executemany("INSERT INTO checklist_itens (checklist_id, item, status, observacao) VALUES (?,?,?,?)",
                        [(cid, *r) for r in respostas])
@@ -751,7 +780,8 @@ def checklist_novo():
             flash("Check list registrado com sucesso. Boa viagem!", "ok")
         return redirect(url_for("checklist_ver", cid=cid, enviado=1))
     return render_template("checklist_form.html", veiculos=veics, itens=itens, f={},
-                           COMBUSTIVEL=COMBUSTIVEL, pedir_confirma=False)
+                           COMBUSTIVEL=COMBUSTIVEL, pedir_confirma=False,
+                           gps_obrigatorio=cfg("gps_obrigatorio") == "1")
 
 
 @app.route("/checklists")
@@ -994,14 +1024,17 @@ def relatorio_csv(tipo):
                         f"{l['custo_km']:.2f}".replace(".", ",") if l["custo_km"] else ""])
     elif tipo == "checklists":
         w.writerow(["ID", "Data/hora", "Tipo", "Prefixo", "Placa", "Responsável", "KM", "Combustível",
-                    "Problemas", "Itens com problema", "Observações"])
+                    "Problemas", "Itens com problema", "Observações", "Latitude", "Longitude",
+                    "Precisão GPS (m)", "Mapa"])
         for c in db.execute(
                 "SELECT c.*, v.prefixo, v.placa, u.nome AS usuario, (SELECT group_concat(item || COALESCE(': '||"
                 "NULLIF(observacao,''),''), ' | ') FROM checklist_itens i WHERE i.checklist_id = c.id AND i.status='NOK')"
                 " AS itens FROM checklists c JOIN veiculos v ON v.id=c.veiculo_id JOIN usuarios u ON u.id=c.usuario_id"
                 " WHERE substr(c.data_hora,1,10) BETWEEN ? AND ? ORDER BY c.data_hora", (de, ate)):
             w.writerow([c["id"], fmt_dt(c["data_hora"]), c["tipo"], c["prefixo"], c["placa"], c["usuario"], c["km"],
-                        c["combustivel"], c["qtd_problemas"], c["itens"] or "", c["observacoes"] or ""])
+                        c["combustivel"], c["qtd_problemas"], c["itens"] or "", c["observacoes"] or "",
+                        c["gps_lat"] or "", c["gps_lng"] or "", c["gps_precisao"] or "",
+                        link_mapa(c["gps_lat"], c["gps_lng"]) or STATUS_GPS.get(c["gps_status"], "")])
     elif tipo == "manutencoes":
         w.writerow(["ID", "Prefixo", "Placa", "Tipo", "Descrição", "Abertura", "Conclusão", "KM", "Oficina",
                     "Custo", "Status"])
@@ -1071,6 +1104,8 @@ def configuracoes():
         for k in ("empresa", "antecedencia_km", "antecedencia_dias", "itens_checklist"):
             if k in request.form:
                 db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES (?, ?)", (k, request.form[k].strip()))
+        db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES ('gps_obrigatorio', ?)",
+                   ("1" if request.form.get("gps_obrigatorio") else "0",))
         db.commit()
         flash("Configurações salvas.", "ok")
         return redirect(url_for("configuracoes"))

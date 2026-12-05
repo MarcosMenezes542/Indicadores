@@ -78,7 +78,7 @@ const Alertas = (() => {
       <a class="btn peq" href="/manutencoes/nova?veiculo=${a.veiculo_id}${a.plano_id ? '&plano=' + a.plano_id + '&tipo=Preventiva' : ''}">Registrar</a></li>`;
     if (venc.length) h += `<div class="grupo">🔴 Preventivas VENCIDAS (${venc.length})</div><ul>` + venc.map(a => item('vencido', a, `<br><small>${descr(a)}</small>`)).join('') + '</ul>';
     if (d.corretivas.length) h += `<div class="grupo">🟠 Corretivas pendentes (${d.corretivas.length})</div><ul>` + d.corretivas.map(c =>
-      `<li class="corretiva"><span><b>${esc(c.prefixo)}</b> (${esc(c.placa)}) — ${esc(c.descricao.split('\n').slice(1).join('; ') || c.descricao)}<br><small>${esc(c.status)} desde ${dt(c.data_abertura)}</small></span>
+      `<li class="corretiva"><span><b>${esc(c.prefixo)}</b> (${esc(c.placa)}) — ${esc(c.descricao.split('\n').slice(1).map(l => l.replace(/^- /, '')).join('; ') || c.descricao)}<br><small>${esc(c.status)} desde ${dt(c.data_abertura)}</small></span>
        <a class="btn peq" href="/manutencoes/${c.id}">Abrir</a></li>`).join('') + '</ul>';
     if (prox.length) h += `<div class="grupo">🟡 Preventivas PRÓXIMAS (${prox.length})</div><ul>` + prox.map(a => item('proximo', a, `<br><small>${descr(a)}</small>`)).join('') + '</ul>';
     document.getElementById('ma-corpo').innerHTML = h;

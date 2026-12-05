@@ -9,7 +9,7 @@
 <td class="num">{{ v.km_atual|km }}</td>
 <td><span class="tag {{ {'Ativo':'ok','Em manutenção':'av','Inativo':'ne'}[v.status] }}">{{ v.status }}</span></td>
 <td>{% if pv %}{% if pv.vencido %}<span class="tag er">{{ pv.vencido }} vencida(s)</span> {% endif %}{% if pv.corretiva %}<span class="tag er">{{ pv.corretiva }} corretiva(s)</span> {% endif %}{% if pv.proximo %}<span class="tag av">{{ pv.proximo }} próxima(s)</span>{% endif %}{% else %}<span class="tag ok">Em dia</span>{% endif %}</td>
-<td class="esconde-cel">{{ (ultimos.get(v.id).data_hora if ultimos.get(v.id)) |dt }}</td></tr>
+{% set u = ultimos.get(v.id) %}<td class="esconde-cel">{{ (u.data_hora if u)|dt }}{% if u and u.gps_lat is not none %} <a href="{{ link_mapa(u.gps_lat, u.gps_lng) }}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Último local registrado">📍</a>{% endif %}</td></tr>
 {% else %}<tr><td colspan="7" class="mut">Nenhum veículo cadastrado.</td></tr>{% endfor %}
 </table></div>
 {% endblock %}

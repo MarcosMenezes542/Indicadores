@@ -18,6 +18,7 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 | **Manutenções** | Registro com oficina, custo, KM e status (Aberta / Em andamento / Concluída). Ao concluir uma preventiva, a contagem é reiniciada. |
 | **Relatórios** | KM rodado, custos preventiva/corretiva, custo por km — exporta CSV (abre no Excel). |
 | **Usuários e perfis** | Administrador, Supervisor e Vigilante. |
+| **Localização GPS** | Cada check list registra onde o celular estava (latitude/longitude e precisão), com mapa e link para o Google Maps. Pode ser opcional ou obrigatório (Configurações). |
 | **Uso em rua (4G)** | Rascunho do check list salvo no celular (não perde nada se o sinal cair), aviso de sem internet e fotos reduzidas automaticamente. |
 | **Backup** | Automático 1x por dia em `dados/backups` (mantém 60) e botão de backup manual. |
 

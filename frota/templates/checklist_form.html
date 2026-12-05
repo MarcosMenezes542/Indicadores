@@ -13,6 +13,13 @@
       {% for v in veiculos %}<option value="{{ v.id }}" data-km="{{ v.km_atual }}" {{ 'selected' if f.get('veiculo_id')|string == v.id|string }}>{{ v.prefixo }} · {{ v.placa }} · {{ v.modelo or '' }}{{ ' (EM MANUTENÇÃO)' if v.status == 'Em manutenção' }}</option>{% endfor %}
     </select></div>
   <div class="alerta-veic" id="alerta-veic"></div>
+  <div class="gps-box" id="gps-box">
+    <input type="hidden" name="gps_lat" id="gps_lat"><input type="hidden" name="gps_lng" id="gps_lng">
+    <input type="hidden" name="gps_precisao" id="gps_precisao"><input type="hidden" name="gps_status" id="gps_status" value="indisponivel">
+    <span id="gps-txt">📍 Obtendo localização...</span>
+    <button type="button" class="btn sec peq" id="gps-retry" style="display:none" onclick="GPS.capturar()">Tentar novamente</button>
+    {% if gps_obrigatorio %}<div class="mut">A localização é obrigatória para enviar o check list.</div>{% endif %}
+  </div>
   <div class="campo"><label>Tipo</label>
     <div class="seg">
       <input type="radio" name="tipo" id="t1" value="Saída" {{ 'checked' if f.get('tipo','Saída')=='Saída' }}><label for="t1">🚓 Saída / início de turno</label>
@@ -73,7 +80,7 @@ async function veiculoMudou() {
     const d = await (await fetch('{{ url_for("api_alertas") }}?veiculo=' + sel.value)).json();
     const linhas = [];
     d.preventivas.filter(a => a.situacao === 'vencido').forEach(a => linhas.push('🔴 ' + a.servico + ' — VENCIDA'));
-    d.corretivas.forEach(c => linhas.push('🟠 Corretiva pendente: ' + (c.descricao.split('\n').slice(1).join('; ') || c.descricao)));
+    d.corretivas.forEach(c => linhas.push('🟠 Corretiva pendente: ' + (c.descricao.split('\n').slice(1).map(l => l.replace(/^- /, '')).join('; ') || c.descricao)));
     d.preventivas.filter(a => a.situacao === 'proximo').forEach(a => linhas.push('🟡 ' + a.servico + ' — próxima do vencimento'));
     if (!linhas.length) return;
     const html = linhas.map(l => '<div>' + l.replace(/</g, '&lt;') + '</div>').join('');
@@ -91,7 +98,7 @@ if (sel.value) veiculoMudou();
 const Rascunho = (() => {
   const form = document.getElementById('form-check');
   const CHAVE = 'rascunho_checklist_{{ user.id }}';
-  const campos = () => [...form.elements].filter(el => el.name && el.name !== '_csrf' && el.type !== 'file' && el.type !== 'submit');
+  const campos = () => [...form.elements].filter(el => el.name && el.name !== '_csrf' && !el.name.startsWith('gps_') && el.type !== 'file' && el.type !== 'submit');
   function salvar() {
     const d = {};
     campos().forEach(el => {
@@ -121,6 +128,42 @@ const Rascunho = (() => {
 })();
 const avisoOff = () => document.getElementById('aviso-offline').style.display = navigator.onLine ? 'none' : 'block';
 addEventListener('online', avisoOff); addEventListener('offline', avisoOff); avisoOff();
+
+// ---------- Localização GPS do check list ----------
+const GPS = (() => {
+  const box = document.getElementById('gps-box'), txt = document.getElementById('gps-txt'), retry = document.getElementById('gps-retry');
+  const $ = id => document.getElementById(id);
+  let watch = null, melhor = null;
+  function estado(cls, msg, podeRetentar) {
+    box.className = 'gps-box ' + cls; txt.innerHTML = msg; retry.style.display = podeRetentar ? '' : 'none';
+  }
+  function falha(status, msg) {
+    if (melhor) return;  // já temos uma posição válida
+    $('gps_status').value = status; estado('erro', msg, status !== 'sem_https');
+  }
+  function capturar() {
+    if (!window.isSecureContext) return falha('sem_https', '📍 Localização indisponível: acesse pelo endereço <b>https://</b> do sistema.');
+    if (!navigator.geolocation) return falha('indisponivel', '📍 Este aparelho não oferece localização.');
+    estado('', '📍 Obtendo localização...', false);
+    if (watch !== null) navigator.geolocation.clearWatch(watch);
+    const ate = setTimeout(() => { if (!melhor) falha('tempo', '📍 O GPS não respondeu. Verifique se a localização do celular está ligada.'); }, 25000);
+    watch = navigator.geolocation.watchPosition(p => {
+      // mantém a leitura mais precisa obtida
+      if (!melhor || p.coords.accuracy < melhor.coords.accuracy) melhor = p;
+      clearTimeout(ate);
+      $('gps_lat').value = melhor.coords.latitude; $('gps_lng').value = melhor.coords.longitude;
+      $('gps_precisao').value = Math.round(melhor.coords.accuracy); $('gps_status').value = 'ok';
+      estado('ok', `📍 Localização registrada (precisão ±${Math.round(melhor.coords.accuracy)} m)`, false);
+      if (melhor.coords.accuracy <= 20) { navigator.geolocation.clearWatch(watch); watch = null; }
+    }, err => {
+      clearTimeout(ate);
+      if (err.code === 1) falha('negado', '📍 Você não permitiu a localização. Toque no cadeado ao lado do endereço → Permissões → Localização → Permitir, e depois em "Tentar novamente".');
+      else falha(err.code === 3 ? 'tempo' : 'indisponivel', '📍 Não foi possível obter a localização. Verifique se o GPS do celular está ligado.');
+    }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 30000});
+  }
+  capturar();
+  return {capturar, ok: () => $('gps_status').value === 'ok'};
+})();
 
 // ---------- Reduz as fotos antes de enviar (economia de 4G) ----------
 const inputFotos = document.getElementById('fotos');
@@ -153,6 +196,7 @@ inputFotos.addEventListener('change', async () => {
 
 document.getElementById('form-check').addEventListener('submit', e => {
   if (!navigator.onLine) { e.preventDefault(); alert('Sem internet no momento. Seu check list está salvo neste celular — envie quando o sinal voltar.'); return; }
+  {% if gps_obrigatorio %}if (!GPS.ok()) { e.preventDefault(); alert('A localização é obrigatória. Ative o GPS do celular, permita a localização e toque em "Tentar novamente".'); document.getElementById('gps-box').scrollIntoView({block: 'center'}); return; }{% endif %}
   if (processando) { e.preventDefault(); alert('Aguarde, as fotos ainda estão sendo preparadas.'); return; }
   const op = sel.selectedOptions[0], km = Number(document.getElementById('km').value.replace(/\D/g, ''));
   if (op && op.dataset.km && km < Number(op.dataset.km)) {

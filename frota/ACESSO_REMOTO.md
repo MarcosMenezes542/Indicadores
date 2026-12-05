@@ -78,6 +78,15 @@ Para conferir: `tailscale funnel status`. Para desligar: `tailscale funnel --htt
 - **Aviso de sem internet:** o sistema avisa quando o celular está sem conexão e não deixa perder o preenchimento.
 - **Fotos reduzidas** automaticamente antes do envio (economia de dados e envio mais rápido).
 
+## Localização GPS do check list
+- O celular registra a localização no momento do check list (latitude, longitude e precisão em metros).
+- Na primeira vez, o navegador pergunta **"Permitir que o site acesse sua localização?"** — oriente a equipe a tocar em **Permitir**.
+- O GPS do celular precisa estar ligado. A localização **só funciona pelo endereço HTTPS** (túnel); pela rede local (`http://`) ela não é capturada.
+- Em **Configurações** o administrador escolhe se a localização é **obrigatória** (sem ela o check list não é enviado)
+  ou **opcional** (registra quando disponível e anota o motivo quando não houver, ex.: "Usuário não permitiu a localização").
+- O local aparece no check list (mapa + link "Abrir no mapa"), na lista de check lists (📍), na lista de veículos
+  (último local registrado) e no relatório CSV.
+
 ## Opcional: só acesso pelo túnel
 Se não quiser acesso direto pela rede local, inicie com a variável `FROTA_HOST=127.0.0.1`
 — assim o sistema só aceita conexões vindas do próprio servidor (o túnel).
