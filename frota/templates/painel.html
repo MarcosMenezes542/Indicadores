@@ -4,7 +4,7 @@
 {% set k = d.kpis %}
 <div class="acoes gr-topo"><div style="flex:1;min-width:220px"><h1 style="margin:0">Painel</h1>
 <div class="mut">{{ mes_txt|capitalize if mes_txt else 'Últimos 12 meses' }} ({{ d.de|dt }} a {{ d.ate|dt }}){% for v in veiculos if v.id == vid %} · {{ v.prefixo }}{% endfor %}</div></div>
-{% if pode('imprimir') %}<button class="btn sec" type="button" onclick="print()">🖨 Imprimir</button>{% endif %}</div>
+<div class="pn-topo-acoes"><div id="alerta-slot"></div>{% if pode('imprimir') %}<button class="btn sec" type="button" onclick="print()">🖨 Imprimir</button>{% endif %}</div></div>
 
 <form class="card gr-filtros" id="filtros">
   <div><label>Veículo</label><select name="veiculo" onchange="this.form.submit()"><option value="">Todos os veículos</option>
