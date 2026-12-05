@@ -15,20 +15,7 @@
     {% if vid or mes %}<a class="btn sec" href="{{ url_for('painel') }}">Limpar filtros</a>{% endif %}</div>
 </form>
 
-{% set n_venc = alertas.qtd_vencidas %}{% set n_prox = alertas.qtd_proximas %}{% set n_corr = alertas.qtd_corretivas %}
-<h2 class="pn-tit">Alertas de manutenção {% if pend or n_venc or n_prox or n_corr %}<span class="badge">{{ pend|length + n_venc + n_prox + n_corr }}</span>{% endif %}</h2>
-{% if pend or alertas.preventivas or alertas.corretivas %}
-<div class="card pn-alertas">
-  <ul class="alerta-lista">
-  {% for s in pend %}<li class="solicitado"><span>🔔 <b>{{ s.placa }}</b> <span class="mut">{{ s.prefixo }}</span> — solicitação de <b>{{ s.tipo_servico }}</b> por {{ s.usuario or '-' }} ({{ s.data_hora|dt }}): {{ s.motivo[:140] }}</span><a class="btn peq" href="{{ url_for('manutencoes') }}">Responder</a></li>{% endfor %}
-  {% for a in alertas.preventivas if a.situacao == 'vencido' %}<li class="vencido"><span>🔴 <b>{{ a.placa }}</b> <span class="mut">{{ a.prefixo }}</span> — {{ a.servico }} <b>VENCIDA</b>: {{ falta(a) }} <span class="mut">(KM atual {{ a.km_atual|km }})</span></span><a class="btn peq" href="{{ url_for('manutencao_nova', veiculo=a.veiculo_id, plano=a.plano_id, tipo='Preventiva') }}">Registrar</a></li>{% endfor %}
-  {% for c in alertas.corretivas %}<li class="corretiva"><span>🟠 <b>{{ c.placa }}</b> <span class="mut">{{ c.prefixo }}</span> — corretiva {{ c.status|lower }} desde {{ c.data_abertura|dt }}: {{ c.descricao.replace('\n', ' ')[:140] }}</span><a class="btn peq" href="{{ url_for('manutencao_editar', mid=c.id) }}">Abrir</a></li>{% endfor %}
-  {% for a in alertas.preventivas if a.situacao == 'proximo' %}<li class="proximo"><span>🟡 <b>{{ a.placa }}</b> <span class="mut">{{ a.prefixo }}</span> — {{ a.servico }} próxima: {{ falta(a) }} <span class="mut">(KM atual {{ a.km_atual|km }})</span></span><a class="btn peq sec" href="{{ url_for('manutencao_nova', veiculo=a.veiculo_id, plano=a.plano_id, tipo='Preventiva') }}">Registrar</a></li>{% endfor %}
-  </ul>
-</div>
-{% else %}<div class="card mut">✅ Nenhum veículo precisa de manutenção agora{{ ' (para o veículo filtrado)' if vid }}.</div>{% endif %}
 
-{% if bk and bk.avisos %}<div class="flash {{ 'erro' if bk.erro or not bk.ultimo else 'aviso' }} bk-aviso">💾 <b>Backup:</b> {{ bk.avisos|join(' ') }} <a href="{{ url_for('configuracoes') }}#backup">Resolver agora</a></div>{% endif %}
 <h2 class="pn-tit">Indicadores</h2>
 <div class="gr-kpis pn-kpis">
   <div class="gr-kpi destaque"><div class="l">Gasto total</div><div class="n">{{ k.gasto|moeda }}</div><div class="gr-mini">Combustível + manutenção</div></div>

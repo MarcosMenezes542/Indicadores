@@ -107,7 +107,6 @@ const Menu = {alternar(v){document.body.classList.toggle('menu-aberto', v)}};
     <div class="corpo" id="ma-corpo"></div>
     <div class="rod">
       <button class="btn sec" id="ma-notif" onclick="Alertas.ativarNotificacoes()" hidden>🔔 Avisar também no Windows</button>
-      <button class="btn sec" onclick="Alertas.adiar(60)">Lembrar em 1 hora</button>
       <button class="btn sec" onclick="Alertas.fechar()">Fechar</button>
       <a class="btn" href="{{ url_for('manutencoes') }}">Ver manutenções</a>
     </div>
@@ -168,9 +167,8 @@ const Alertas = (() => {
       // assinatura: o pop-up reaparece se surgir alerta novo, mesmo após fechar
       assinatura = JSON.stringify([d.preventivas.map(a => a.plano_id + a.situacao), d.corretivas.map(c => c.id), (d.solicitacoes || []).map(s => s.id)]);
       notificar(d, assinatura);
-      const adiado = Number(localStorage.getItem('alertas_adiado') || 0);
-      const visto = sessionStorage.getItem('alertas_visto');
-      if (forcar || ((visto !== assinatura) && Date.now() > adiado)) modal.classList.add('aberto');
+      // A janela de detalhes só abre ao tocar no aviso do canto inferior direito
+      if (forcar) modal.classList.add('aberto');
     } catch (e) { /* servidor fora do ar: ignora */ }
   }
   // Aviso do Windows (notificação do sistema), só quando surge alerta novo
