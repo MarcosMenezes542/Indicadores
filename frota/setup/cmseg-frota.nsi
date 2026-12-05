@@ -198,6 +198,7 @@ Depois de corrigir (ex.: conectar à internet), execute o instalador novamente."
   CreateDirectory "$SMPROGRAMS\${APP}"
   !insertmacro AtalhoSistema "$SMPROGRAMS\${APP}\${APP}"
   !insertmacro AtalhoScript "$SMPROGRAMS\${APP}\Configurar acesso pelos celulares" "celulares.ps1" "Cria o link HTTPS para supervisores e vigilantes"
+  !insertmacro AtalhoScript "$SMPROGRAMS\${APP}\Manter ativo com a tampa fechada" "energia.ps1" "Notebook continua acessível pelos celulares com a tampa fechada"
   !insertmacro AtalhoScript "$SMPROGRAMS\${APP}\Diagnóstico" "diagnostico.ps1" "Verifica o funcionamento do sistema"
   !insertmacro AtalhoScript "$SMPROGRAMS\${APP}\Redefinir senha do administrador" "resetar_senha.ps1" "Volta a senha do admin para admin123"
   CreateShortCut "$SMPROGRAMS\${APP}\Parar o sistema.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" \

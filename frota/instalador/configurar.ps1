@@ -122,8 +122,8 @@ if ($cfgTexto -notmatch '(?m)^\s*FROTA_BACKUP\s*=\s*\S') {
 if (-not (Get-NetFirewallRule -DisplayName 'CMSeg Frota' -ErrorAction SilentlyContinue)) {
     New-NetFirewallRule -DisplayName 'CMSeg Frota' -Direction Inbound -Protocol TCP -LocalPort $Porta -Action Allow -Profile Private,Domain | Out-Null
 }
-powercfg /change standby-timeout-ac 0 | Out-Null
-powercfg /change hibernate-timeout-ac 0 | Out-Null
+# Energia: nunca suspender (nem com a tampa fechada), na tomada e na bateria
+& (Join-Path $PSScriptRoot 'energia.ps1') -Silencioso
 
 $log = Join-Path $dados 'sistema.log'
 if ((Test-Path $log) -and ((Get-Item $log).Length -gt 5MB)) { Move-Item $log "$log.old" -Force }

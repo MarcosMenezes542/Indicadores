@@ -166,7 +166,7 @@ contra quem altera o navegador de propósito.
 Depois de instalado:
 - **Área de Trabalho:** atalho **CMSeg Frota** — abre o sistema em janela própria, como um aplicativo.
 - **Menu Iniciar → CMSeg Frota:** o sistema, *Configurar acesso pelos celulares*, *Endereços de acesso*,
-  *Diagnóstico*, *Redefinir senha do administrador*, *Parar o sistema*, *Iniciar o sistema*, *Pasta de dados e backups* e *Desinstalar*.
+  *Diagnóstico*, *Manter ativo com a tampa fechada*, *Redefinir senha do administrador*, *Parar o sistema*, *Iniciar o sistema*, *Pasta de dados e backups* e *Desinstalar*.
 - Aparece em **Configurações do Windows → Aplicativos instalados** como "CMSeg Frota".
 - **Atualizar:** execute o `CMSeg-Frota-Setup.exe` da nova versão — dados e configurações são mantidos.
 - **Desinstalar:** pergunta se deve apagar os dados (padrão: **manter**).
@@ -207,6 +207,13 @@ Em **Veículos → Planos preventivos**, ajuste para cada VTR os intervalos e qu
 **Importante:** ao cadastrar um veículo, informe a data/KM real da última troca de óleo e demais serviços, para os alertas ficarem corretos.
 
 Configurações do servidor (pasta dos dados, pasta dos backups, porta) ficam no arquivo **`configuracao.txt`** — basta tirar o `#` da linha desejada e reiniciar o sistema.
+
+## Notebook como servidor (tampa fechada)
+O instalador ajusta a energia do Windows para o sistema continuar acessível pelos celulares **mesmo com a tampa fechada**,
+na tomada ou na bateria: fechar a tampa = *Nada a fazer*, sem suspensão/hibernação por tempo parado, placa de rede sem
+economia de energia. A tela apaga sozinha (10 min na tomada / 5 min na bateria) e pede a senha do Windows ao voltar —
+para bloquear na hora, use **Windows + L**. Com a bateria crítica, o Windows hiberna/desliga com segurança (protege o banco);
+ao religar, o sistema volta sozinho. Para reaplicar: Menu Iniciar → CMSeg Frota → *Manter ativo com a tampa fechada*.
 
 ## Backup e segurança dos dados
 - Todos os dados ficam em `dados/` (banco `frota.db`, fotos em `dados/fotos`, backups em `dados/backups`).
