@@ -15,7 +15,7 @@
 <tr onclick="location='{{ url_for('checklist_ver', cid=c.id) }}'" style="cursor:pointer"><td class="mut">{{ c.id }}</td><td>{{ c.data_hora|dt }}</td>
 <td><b>{{ c.prefixo }}</b> <span class="mut">{{ c.placa }}</span></td><td>{{ c.tipo }}</td><td class="num">{{ c.km|km }}</td>
 <td class="esconde-cel">{{ c.combustivel }}</td><td class="esconde-cel">{{ c.usuario }}</td>
-<td>{% if c.gps_lat is not none %}<a href="{{ link_mapa(c.gps_lat, c.gps_lng) }}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir no mapa">📍</a>{% else %}<span class="mut" title="{{ STATUS_GPS.get(c.gps_status, '') }}">—</span>{% endif %}</td>
+<td>{% if c.gps_lat is not none %}{% if mapa_externo %}<a href="{{ link_mapa(c.gps_lat, c.gps_lng) }}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="Abrir no mapa">📍</a>{% else %}<span title="{{ '%.5f'|format(c.gps_lat) }}, {{ '%.5f'|format(c.gps_lng) }}">📍</span>{% endif %}{% else %}<span class="mut" title="{{ STATUS_GPS.get(c.gps_status, '') }}">—</span>{% endif %}</td>
 <td>{% if c.qtd_problemas %}<span class="tag er">{{ c.qtd_problemas }} problema(s)</span>{% else %}<span class="tag ok">OK</span>{% endif %}</td></tr>
 {% else %}<tr><td colspan="9" class="mut">Nenhum check list encontrado.</td></tr>{% endfor %}
 </table></div>

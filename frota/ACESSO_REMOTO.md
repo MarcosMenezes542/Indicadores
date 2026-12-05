@@ -14,11 +14,22 @@ Vantagens:
  Celular (4G)  ──HTTPS──►  Cloudflare ou Tailscale  ◄──túnel──  Servidor da empresa (app + banco de dados)
 ```
 
-Escolha **uma** das opções abaixo.
+**Os dados continuam armazenados somente no servidor da empresa.** O serviço de túnel apenas transporta a conexão;
+não guarda banco de dados, fotos nem relatórios.
+
+Escolha **uma** das opções abaixo. Diferença importante sobre privacidade:
+
+| | Tailscale Funnel | Cloudflare Tunnel |
+|---|---|---|
+| Criptografia | **Ponta a ponta**: o HTTPS é aberto só no servidor da empresa; a Tailscale não consegue ler o conteúdo | O HTTPS é aberto nos servidores da Cloudflare e recriptografado até o servidor; a Cloudflare tecnicamente vê o conteúdo em trânsito (não armazena) |
+| Domínio próprio | Não precisa (`...ts.net`) | Precisa (ex.: `frota.cmseg.com.br`) |
+| Custo | Gratuito | Gratuito + domínio |
+
+Se a prioridade é que **nenhum terceiro tenha acesso ao conteúdo**, prefira a **Opção B (Tailscale Funnel)**.
 
 ---
 
-## Opção A — Cloudflare Tunnel (recomendada para empresa)
+## Opção A — Cloudflare Tunnel (endereço com domínio próprio)
 
 **Custo:** gratuito. Só precisa de um **domínio próprio** (ex.: `suaempresa.com.br`, cerca de R$ 40/ano no registro.br).
 Se a empresa já tem site/domínio, dá para usar um subdomínio como `frota.suaempresa.com.br`.
@@ -39,7 +50,7 @@ e-mail antes de abrir o sistema, ou limitar o acesso ao Brasil.
 
 ---
 
-## Opção B — Tailscale Funnel (sem domínio, gratuito)
+## Opção B — Tailscale Funnel (sem domínio, gratuito, criptografia ponta a ponta)
 
 **Custo:** gratuito. Não precisa comprar domínio. O endereço fica no formato
 `https://nome-do-servidor.nome-aleatorio.ts.net`.
@@ -84,8 +95,10 @@ Para conferir: `tailscale funnel status`. Para desligar: `tailscale funnel --htt
 - O GPS do celular precisa estar ligado. A localização **só funciona pelo endereço HTTPS** (túnel); pela rede local (`http://`) ela não é capturada.
 - Em **Configurações** o administrador escolhe se a localização é **obrigatória** (sem ela o check list não é enviado)
   ou **opcional** (registra quando disponível e anota o motivo quando não houver, ex.: "Usuário não permitiu a localização").
-- O local aparece no check list (mapa + link "Abrir no mapa"), na lista de check lists (📍), na lista de veículos
+- O local aparece no check list (coordenadas e precisão), na lista de check lists (📍), na lista de veículos
   (último local registrado) e no relatório CSV.
+- Por padrão **nenhuma coordenada é enviada a serviços de mapa**. Se quiser ver o mapa dentro do sistema, ligue
+  "Mostrar mapa" em Configurações (as coordenadas passam a ser enviadas ao OpenStreetMap/Google Maps ao visualizar).
 
 ## Opcional: só acesso pelo túnel
 Se não quiser acesso direto pela rede local, inicie com a variável `FROTA_HOST=127.0.0.1`

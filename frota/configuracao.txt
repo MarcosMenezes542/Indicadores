@@ -1,0 +1,12 @@
+# Configuração local do Sistema de Frotas CMSeg
+# Tire o "#" do começo da linha e ajuste o caminho para ativar a opção.
+# Depois de alterar, reinicie o sistema.
+
+# Pasta dos dados (banco de dados e fotos). Padrão: pasta "dados" ao lado deste arquivo.
+# FROTA_DADOS=C:\Frota\dados
+
+# Pasta dos backups automáticos. RECOMENDADO: outro disco físico (ex.: segundo HD ou HD externo).
+# FROTA_BACKUP=D:\Backups\Frota
+
+# Porta do sistema. Padrão: 5000
+# FROTA_PORTA=5000

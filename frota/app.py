@@ -25,10 +25,27 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def _ler_configuracao_local():
+    """Lê configuracao.txt (ao lado do app.py): linhas CHAVE=valor, ex.: FROTA_BACKUP=D:\\Backups\\Frota"""
+    caminho = os.path.join(BASE_DIR, "configuracao.txt")
+    if os.path.exists(caminho):
+        with open(caminho, encoding="utf-8-sig") as f:
+            for linha in f:
+                linha = linha.strip()
+                if linha and not linha.startswith("#") and "=" in linha:
+                    k, v = linha.split("=", 1)
+                    if v.strip():
+                        os.environ.setdefault(k.strip(), v.strip())
+
+
+_ler_configuracao_local()
 DATA_DIR = os.environ.get("FROTA_DADOS", os.path.join(BASE_DIR, "dados"))
 DB_PATH = os.path.join(DATA_DIR, "frota.db")
 UPLOAD_DIR = os.path.join(DATA_DIR, "fotos")
-BACKUP_DIR = os.path.join(DATA_DIR, "backups")
+# Os backups podem ir para outro disco do servidor (ex.: D:\\Backups\\Frota ou HD externo) via FROTA_BACKUP
+BACKUP_DIR = os.environ.get("FROTA_BACKUP", os.path.join(DATA_DIR, "backups"))
 for d in (DATA_DIR, UPLOAD_DIR, BACKUP_DIR):
     os.makedirs(d, exist_ok=True)
 
@@ -158,6 +175,7 @@ CONFIG_PADRAO = {
     "itens_checklist": ITENS_CHECKLIST_PADRAO,
     "gps_obrigatorio": "0",
     "somente_celular": "1",
+    "mapa_externo": "0",  # 0 = nenhuma coordenada é enviada a serviços de mapa externos
 }
 
 SCHEMA = """
@@ -466,7 +484,7 @@ def contexto():
         session["csrf"] = secrets.token_hex(16)
     return {
         "csrf": session["csrf"], "user": g.get("user"), "PERFIS": PERFIS,
-        "empresa": cfg("empresa"), "agora_ano": date.today().year, "agora_txt": datetime.now().strftime("%d/%m/%Y %H:%M"), "STATUS_GPS": STATUS_GPS, "link_mapa": link_mapa,
+        "empresa": cfg("empresa"), "mapa_externo": cfg("mapa_externo") == "1", "agora_ano": date.today().year, "agora_txt": datetime.now().strftime("%d/%m/%Y %H:%M"), "STATUS_GPS": STATUS_GPS, "link_mapa": link_mapa,
     }
 
 
@@ -1143,6 +1161,8 @@ def configuracoes():
                 db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES (?, ?)", (k, request.form[k].strip()))
         db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES ('gps_obrigatorio', ?)",
                    ("1" if request.form.get("gps_obrigatorio") else "0",))
+        db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES ('mapa_externo', ?)",
+                   ("1" if request.form.get("mapa_externo") else "0",))
         db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES ('somente_celular', ?)",
                    ("1" if request.form.get("somente_celular") else "0",))
         db.commit()
@@ -1150,7 +1170,7 @@ def configuracoes():
         return redirect(url_for("configuracoes"))
     backups = sorted(os.listdir(BACKUP_DIR), reverse=True)[:15]
     return render_template("configuracoes.html", c={k: cfg(k) for k in CONFIG_PADRAO}, backups=backups,
-                           db_path=DB_PATH)
+                           db_path=DB_PATH, backup_dir=BACKUP_DIR, upload_dir=UPLOAD_DIR)
 
 
 def fazer_backup():
@@ -1199,8 +1219,9 @@ def apos(resp):
     resp.headers.setdefault("Referrer-Policy", "same-origin")
     if request.is_secure:
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
-    if request.endpoint not in ("static", "foto"):
-        resp.headers.setdefault("Cache-Control", "no-store")
+    if request.endpoint != "static":
+        # Nenhum dado (páginas, fotos, relatórios) pode ser guardado em cache por terceiros (túnel/proxy)
+        resp.headers["Cache-Control"] = "private, no-store"
     if g.get("user") is not None and request.endpoint == "inicio":
         backup_diario()
     return resp

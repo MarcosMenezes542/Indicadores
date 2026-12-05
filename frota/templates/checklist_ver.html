@@ -9,9 +9,9 @@
   <div><label>Responsável</label>{{ c.usuario }}</div>
   <div><label>KM</label>{{ c.km|km }}{% if anterior %}<br><span class="mut">+{{ (c.km - anterior.km)|km }} km desde {{ anterior.data_hora|dt }}</span>{% endif %}</div>
   <div><label>Combustível</label>{{ c.combustivel or '-' }}</div>
-  <div><label>Localização</label>{% if c.gps_lat is not none %}<a href="{{ link_mapa(c.gps_lat, c.gps_lng) }}" target="_blank" rel="noopener">📍 Abrir no mapa</a><br><span class="mut">{{ '%.6f'|format(c.gps_lat) }}, {{ '%.6f'|format(c.gps_lng) }}{% if c.gps_precisao %} · ±{{ c.gps_precisao|int }} m{% endif %}</span>{% else %}<span class="tag ne">Não registrada</span><br><span class="mut">{{ STATUS_GPS.get(c.gps_status, 'Check list anterior ao GPS') }}</span>{% endif %}</div>
+  <div><label>Localização</label>{% if c.gps_lat is not none %}{% if mapa_externo %}<a href="{{ link_mapa(c.gps_lat, c.gps_lng) }}" target="_blank" rel="noopener noreferrer">📍 Abrir no mapa</a><br>{% endif %}<span class="mut">{{ '%.6f'|format(c.gps_lat) }}, {{ '%.6f'|format(c.gps_lng) }}{% if c.gps_precisao %} · ±{{ c.gps_precisao|int }} m{% endif %}</span>{% else %}<span class="tag ne">Não registrada</span><br><span class="mut">{{ STATUS_GPS.get(c.gps_status, 'Check list anterior ao GPS') }}</span>{% endif %}</div>
 </div>
-{% if c.gps_lat is not none %}{% set d = 0.004 %}
+{% if c.gps_lat is not none and mapa_externo %}{% set d = 0.004 %}
 <div class="card mapa"><iframe loading="lazy" title="Local do check list" referrerpolicy="no-referrer"
   src="https://www.openstreetmap.org/export/embed.html?bbox={{ c.gps_lng - d }}%2C{{ c.gps_lat - d }}%2C{{ c.gps_lng + d }}%2C{{ c.gps_lat + d }}&amp;layer=mapnik&amp;marker={{ c.gps_lat }}%2C{{ c.gps_lng }}"></iframe></div>
 {% endif %}

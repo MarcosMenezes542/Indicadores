@@ -27,6 +27,27 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 - **Supervisor**: tudo do vigilante + veículos, manutenções, alertas e relatórios.
 - **Administrador**: tudo + cadastro de veículos, planos preventivos, usuários e configurações.
 
+## Onde ficam os dados
+
+**Todos os dados ficam somente no servidor/computador da empresa.** Nenhum banco de dados, foto ou relatório é
+guardado em serviço de hospedagem ou nuvem.
+
+| O quê | Onde fica |
+|---|---|
+| Banco de dados (veículos, check lists, KM, manutenções, usuários) | `dados/frota.db` no servidor |
+| Fotos dos check lists | `dados/fotos/` no servidor |
+| Backups automáticos (1x por dia) | `dados/backups/` — ou outro disco, configurável em `configuracao.txt` (`FROTA_BACKUP`) |
+| Celular do vigilante | Guarda **apenas o rascunho** do check list em preenchimento; é apagado ao enviar (e expira em 24 h) |
+
+- **Túnel (acesso pelo 4G):** só transporta a conexão criptografada entre o celular e o servidor; não armazena dados.
+  O sistema envia a instrução *"não guardar em cache"* em todas as páginas, fotos e relatórios.
+- **Mapa:** por padrão o sistema **não** envia coordenadas a serviços de mapa (Google/OpenStreetMap) — a localização
+  aparece só como números. O administrador pode ligar o mapa em Configurações, ciente de que as coordenadas serão
+  enviadas a esses serviços ao visualizar.
+- **Sem dependências externas:** telas, fontes, ícones e logo são servidos pelo próprio servidor.
+- **Proteção contra perda:** como os dados ficam em uma única máquina, mantenha o backup em **outro disco físico**
+  (`FROTA_BACKUP` em `configuracao.txt`) e, periodicamente, uma cópia em HD externo/pendrive guardado em outro local.
+
 ## Endereços de acesso (links)
 
 O sistema roda no servidor da empresa, então os links dependem da instalação. Depois de instalado:
@@ -86,7 +107,7 @@ Em **Configurações** (admin):
 Em **Veículos → Planos preventivos**, ajuste para cada VTR os intervalos e quando cada serviço foi feito pela última vez.
 **Importante:** ao cadastrar um veículo, informe a data/KM real da última troca de óleo e demais serviços, para os alertas ficarem corretos.
 
-Variáveis de ambiente opcionais: `FROTA_PORTA` (padrão 5000) e `FROTA_DADOS` (pasta dos dados).
+Configurações do servidor (pasta dos dados, pasta dos backups, porta) ficam no arquivo **`configuracao.txt`** — basta tirar o `#` da linha desejada e reiniciar o sistema.
 
 ## Backup e segurança dos dados
 - Todos os dados ficam em `dados/` (banco `frota.db`, fotos em `dados/fotos`, backups em `dados/backups`).

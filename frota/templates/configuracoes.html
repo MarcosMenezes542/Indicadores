@@ -12,12 +12,16 @@
   <b>Exigir localização (GPS) para enviar o check list</b> — funciona apenas pelo endereço HTTPS (túnel). Desmarcado: a localização é registrada quando disponível, sem impedir o envio.</label></div>
 <div class="campo"><label style="font-weight:400"><input type="checkbox" name="somente_celular" value="1" {{ 'checked' if c.somente_celular == '1' }}>
   <b>Supervisores e vigilantes só podem acessar pelo celular</b> — computador e tablet ficam liberados apenas para administradores.</label></div>
+<div class="campo"><label style="font-weight:400"><input type="checkbox" name="mapa_externo" value="1" {{ 'checked' if c.mapa_externo == '1' }}>
+  <b>Mostrar mapa e link "Abrir no mapa"</b> — usa OpenStreetMap/Google Maps, ou seja, as coordenadas do check list são enviadas a esses serviços ao visualizar. Desmarcado (padrão): as coordenadas ficam só no servidor e aparecem apenas como números.</label></div>
 <div class="campo"><label>Itens do check list (um por linha)</label><textarea name="itens_checklist" rows="16">{{ c.itens_checklist }}</textarea></div>
 <button class="btn">Salvar configurações</button>
 </form>
 <div class="card">
 <h2 style="margin-top:0">Backup do banco de dados</h2>
-<p class="mut">Os dados ficam em <code>{{ db_path }}</code>. Um backup automático é feito 1x por dia (pasta <code>dados/backups</code>, últimos 60 mantidos). Copie periodicamente essa pasta para outro disco/pendrive.</p>
+<p class="mut"><b>Todos os dados ficam somente neste servidor:</b> banco de dados em <code>{{ db_path }}</code> e fotos em <code>{{ upload_dir }}</code>.
+Um backup automático é feito 1x por dia em <code>{{ backup_dir }}</code> (últimos 60 mantidos).
+Guarde também uma cópia em outro disco físico (HD externo/pendrive): se este computador estragar ou for furtado, é o backup que salva os dados.</p>
 <form method="post" action="{{ url_for('backup') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn">Fazer backup agora</button></form>
 <ul>{% for b in backups %}<li><a href="{{ url_for('backup_baixar', nome=b) }}">{{ b }}</a></li>{% else %}<li class="mut">Nenhum backup ainda.</li>{% endfor %}</ul>
 </div>
