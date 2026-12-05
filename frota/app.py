@@ -26,7 +26,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "1.5.0"
+VERSAO = "1.6.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -152,6 +152,8 @@ PERMISSOES = [
     ("veiculos", "Consultar veículos", "Lista de veículos, situação e planos preventivos.", "Frota"),
     ("veiculos_editar", "Cadastrar e editar veículos", "Inclui os planos de manutenção preventiva.", "Frota"),
     ("manutencoes", "Abrir e atualizar manutenções", "Preventivas e corretivas.", "Frota"),
+    ("imprimir", "Imprimir", "Botão Imprimir em check lists, relatórios e painel. Sem isso, a impressão fica bloqueada.",
+     "Gestão"),
 ]
 PERMISSOES_CHAVES = [p[0] for p in PERMISSOES]
 PERFIS_SISTEMA = {
@@ -1087,6 +1089,86 @@ def checklist_ver(cid):
     return render_template("checklist_ver.html", c=c, itens=itens, fotos=fotos, anterior=anterior)
 
 
+# --------------------------------------------------------------------------- #
+# Exclusão de registros (somente administrador)
+# --------------------------------------------------------------------------- #
+def _apagar_checklists(db, where, params):
+    """Apaga check lists (itens e fotos, inclusive os arquivos) e desvincula as manutenções de origem."""
+    ids = [r[0] for r in db.execute(f"SELECT id FROM checklists WHERE {where}", params)]
+    for cid in ids:
+        for (arq,) in db.execute("SELECT arquivo FROM checklist_fotos WHERE checklist_id = ?", (cid,)).fetchall():
+            try:
+                os.remove(os.path.join(UPLOAD_DIR, os.path.basename(arq)))
+            except OSError:
+                pass
+        db.execute("UPDATE manutencoes SET checklist_id = NULL WHERE checklist_id = ?", (cid,))
+        db.execute("DELETE FROM checklists WHERE id = ?", (cid,))
+    return len(ids)
+
+
+@app.route("/checklists/<int:cid>/excluir", methods=["POST"])
+@login_required("admin")
+def checklist_excluir(cid):
+    db = get_db()
+    if not _apagar_checklists(db, "id = ?", (cid,)):
+        abort(404)
+    db.commit()
+    flash(f"Check list #{cid} excluído.", "ok")
+    return redirect(url_for("checklists"))
+
+
+@app.route("/manutencoes/<int:mid>/excluir", methods=["POST"])
+@login_required("admin")
+def manutencao_excluir(mid):
+    db = get_db()
+    if not db.execute("DELETE FROM manutencoes WHERE id = ?", (mid,)).rowcount:
+        abort(404)
+    db.commit()
+    flash(f"Manutenção #{mid} excluída.", "ok")
+    return redirect(url_for("manutencoes"))
+
+
+@app.route("/veiculos/<int:vid>/excluir", methods=["POST"])
+@login_required("admin")
+def veiculo_excluir(vid):
+    db = get_db()
+    v = db.execute("SELECT * FROM veiculos WHERE id = ?", (vid,)).fetchone() or abort(404)
+    if request.form.get("confirmar_placa", "").strip().upper().replace("-", "") != v["placa"].upper().replace("-", ""):
+        flash("Para excluir, digite a placa do veículo exatamente como cadastrada.", "erro")
+        return redirect(url_for("veiculo_ver", vid=vid))
+    _apagar_checklists(db, "veiculo_id = ?", (vid,))
+    db.execute("DELETE FROM manutencoes WHERE veiculo_id = ?", (vid,))
+    db.execute("DELETE FROM abastecimentos WHERE veiculo_id = ?", (vid,))
+    db.execute("DELETE FROM veiculos WHERE id = ?", (vid,))
+    db.commit()
+    flash(f"Veículo {v['prefixo']} · {v['placa']} e todo o seu histórico foram excluídos.", "ok")
+    return redirect(url_for("veiculos"))
+
+
+@app.route("/usuarios/<int:uid>/excluir", methods=["POST"])
+@login_required("admin")
+def usuario_excluir(uid):
+    db = get_db()
+    u = db.execute("SELECT * FROM usuarios WHERE id = ?", (uid,)).fetchone() or abort(404)
+    if uid == g.user["id"]:
+        flash("Você não pode excluir o seu próprio usuário.", "erro")
+        return redirect(url_for("usuario_editar", uid=uid))
+    qtd = sum(db.execute(sql, (uid,)).fetchone()[0] for sql in (
+        "SELECT COUNT(*) FROM checklists WHERE usuario_id = ?",
+        "SELECT COUNT(*) FROM abastecimentos WHERE usuario_id = ?",
+        "SELECT COUNT(*) FROM manutencoes WHERE usuario_id = ?"))
+    if qtd:
+        flash(f"{u['nome']} tem {qtd} registro(s) no sistema (check lists, abastecimentos ou manutenções) e não pode "
+              "ser excluído, para não perder o histórico. Desmarque \"Usuário ativo\" para bloquear o acesso.", "erro")
+        return redirect(url_for("usuario_editar", uid=uid))
+    for tabela in ("veiculos", "manutencoes", "abastecimentos"):
+        db.execute(f"UPDATE {tabela} SET supervisor_id = NULL WHERE supervisor_id = ?", (uid,))
+    db.execute("DELETE FROM usuarios WHERE id = ?", (uid,))
+    db.commit()
+    flash(f"Usuário {u['nome']} excluído.", "ok")
+    return redirect(url_for("usuarios"))
+
+
 @app.route("/fotos/<path:nome>")
 @login_required()
 def foto(nome):
@@ -1359,6 +1441,8 @@ def abastecimento_editar(aid):
     ab = db.execute("SELECT * FROM abastecimentos WHERE id = ?", (aid,)).fetchone() or abort(404)
     if request.method == "POST":
         if request.form.get("excluir"):
+            if g.user["perfil"] != "admin":
+                abort(403)
             db.execute("DELETE FROM abastecimentos WHERE id = ?", (aid,))
             db.commit()
             flash("Abastecimento excluído.", "ok")

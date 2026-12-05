@@ -47,4 +47,13 @@
 {% else %}<tr><td colspan="6" class="mut">Nenhum abastecimento registrado.</td></tr>{% endfor %}
 </table></div>
 {% endif %}
+{% if user.perfil == 'admin' %}
+<details class="card zona-perigo"><summary>🗑 Excluir veículo</summary>
+<p>Exclui o veículo <b>{{ v.prefixo }} · {{ v.placa }}</b> e <b>todo o histórico</b> dele: check lists (com fotos), manutenções, abastecimentos e planos preventivos. <b>Não pode ser desfeito.</b>
+Se o veículo apenas saiu da frota, prefira mudar o status para <b>Inativo</b> em Editar.</p>
+<form method="post" action="{{ url_for('veiculo_excluir', vid=v.id) }}" onsubmit="return confirm('Excluir definitivamente o veículo {{ v.placa }} e todo o histórico?')">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<div class="campo" style="max-width:320px"><label>Digite a placa para confirmar</label><input name="confirmar_placa" required autocomplete="off" placeholder="{{ v.placa }}"></div>
+<button class="btn verm">Excluir veículo e histórico</button></form></details>
+{% endif %}
 {% endblock %}

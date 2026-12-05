@@ -5,7 +5,7 @@
   <div><label>De</label><input type="date" name="de" value="{{ de }}"></div>
   <div><label>Até</label><input type="date" name="ate" value="{{ ate }}"></div>
   <div><button class="btn">Atualizar</button></div>
-  <div><button class="btn sec" type="button" onclick="print()">🖨 Imprimir</button></div>
+  {% if pode('imprimir') %}<div><button class="btn sec" type="button" onclick="print()">🖨 Imprimir</button></div>{% endif %}
 </form>
 <div class="acoes"><span class="mut">Exportar para Excel (CSV):</span>
   <a class="btn sec peq" href="{{ url_for('relatorio_csv', tipo='km', de=de, ate=ate) }}">KM{{ ' e custos' if ver_valores }}</a>

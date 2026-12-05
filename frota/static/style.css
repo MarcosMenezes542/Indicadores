@@ -197,3 +197,10 @@ tr.inativo td{opacity:.55}
 .acesso-link{font-size:22px;font-weight:700;word-break:break-all;margin:4px 0 12px}
 .acesso-botoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 textarea[readonly]{background:#f8fafc}
+/* ===== Exclusão (admin) e bloqueio de impressão ===== */
+.form-excluir{display:inline-block;margin:12px 0 0}
+.acoes .form-excluir{margin:0}
+.zona-perigo{margin-top:24px;border-color:#fecaca}.zona-perigo summary{color:var(--er);font-weight:600}
+@media print{body.sem-imprimir>*{display:none!important}
+ body.sem-imprimir::before{content:"Impressão não permitida para este perfil.";display:block;padding:40px;font:16px sans-serif}
+ .form-excluir,.zona-perigo{display:none!important}}

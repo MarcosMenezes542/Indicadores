@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block titulo %}Manutenção{% endblock %}
+{% extends 'base.html' %}{% from '_excluir.html' import excluir with context %}{% block titulo %}Manutenção{% endblock %}
 {% block conteudo %}
 <h1>{{ 'Manutenção #' ~ m.id if m.id else 'Registrar manutenção' }}</h1>
 <form method="post" class="card">
@@ -32,6 +32,7 @@
 <button class="btn">Salvar</button> <a class="btn sec" href="{{ url_for('manutencoes') }}">Voltar</a>
 {% if m.checklist_id %}<a class="btn sec" href="{{ url_for('checklist_ver', cid=m.checklist_id) }}">Ver check list de origem</a>{% endif %}
 </form>
+{% if m.id %}{{ excluir(url_for('manutencao_excluir', mid=m.id), 'Excluir manutenção', 'Excluir a manutenção #' ~ m.id ~ '? Esta ação não pode ser desfeita.') }}{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>

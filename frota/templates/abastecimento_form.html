@@ -24,10 +24,10 @@
 <button class="btn">Salvar</button>
 <a class="btn sec" href="{{ url_for('abastecimentos') if ver_valores else url_for('inicio') }}">Voltar</a>
 </form>
-{% if ab.id %}
-<form method="post" onsubmit="return confirm('Excluir este abastecimento?')">
+{% if ab.id and user.perfil == 'admin' %}
+<form method="post" class="form-excluir" onsubmit="return confirm('Excluir este abastecimento? Esta ação não pode ser desfeita.')">
 <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="excluir" value="1">
-<button class="btn verm peq">Excluir abastecimento</button></form>
+<button class="btn verm peq">🗑 Excluir abastecimento</button></form>
 {% endif %}
 {% endblock %}
 {% block scripts %}

@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block titulo %}{{ 'Novo usuário' if novo else u.nome }}{% endblock %}
+{% extends 'base.html' %}{% from '_excluir.html' import excluir with context %}{% block titulo %}{{ 'Novo usuário' if novo else u.nome }}{% endblock %}
 {% block conteudo %}
 <h1>Cadastros</h1>
 {% include '_abas_cadastro.html' %}
@@ -20,6 +20,8 @@
 <a class="btn sec" href="{{ url_for('perfis') }}">Ver permissões dos perfis</a>
 {% if not novo and u.perfil != 'admin' %}<a class="btn sec" href="{{ url_for('usuario_acesso', uid=u.id) }}">📱 Enviar acesso pelo celular</a>{% endif %}
 </form>
+{% if not novo and u.id != user.id %}{{ excluir(url_for('usuario_excluir', uid=u.id), 'Excluir usuário', 'Excluir o usuário ' ~ u.nome ~ '? Esta ação não pode ser desfeita.') }}
+<p class="mut">Usuários com check lists, abastecimentos ou manutenções registrados não podem ser excluídos (para manter o histórico): desmarque "Usuário ativo" para bloquear o acesso.</p>{% endif %}
 {% endblock %}
 {% block scripts %}<script>
 const sel = document.getElementById('perfil'), info = document.getElementById('perfil-info');

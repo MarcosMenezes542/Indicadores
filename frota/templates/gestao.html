@@ -7,7 +7,7 @@
 <div class="acoes gr-topo"><div style="flex:1;min-width:220px"><h1 style="margin:0">Painel de gestão da frota</h1>
 <div class="mut">{{ de|dt }} a {{ ate|dt }}{% for v in veiculos if v.id == f.vid %} · {{ v.prefixo }}{% endfor %}{% for s in supervisores if s.id == f.sid %} · {{ s.nome }}{% endfor %}{% if f.comb %} · {{ f.comb }}{% endif %}{% if f.gasto %} · só {{ 'combustível' if f.gasto == 'combustivel' else 'manutenção' }}{% endif %}</div></div>
 <a class="btn sec" href="{{ url_for('gestao_csv', **request.args) }}">⬇ Exportar (Excel)</a>
-<button class="btn sec" type="button" onclick="print()">🖨 Imprimir</button></div>
+{% if pode('imprimir') %}<button class="btn sec" type="button" onclick="print()">🖨 Imprimir</button>{% endif %}</div>
 
 <form class="card gr-filtros" id="filtros">
   <div><label>Período</label><select name="p" onchange="document.getElementById('datas').hidden = !!this.value; if (this.value) this.form.submit()">

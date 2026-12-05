@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="CMSeg Frota">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body class="{{ 'com-lateral' if user }}">
+<body class="{{ 'com-lateral' if user }}{{ ' sem-imprimir' if user and not pode('imprimir') }}">
 {% if user %}
 {% set ep = request.endpoint or '' %}
 {% macro ico(n) -%}

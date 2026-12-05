@@ -25,6 +25,15 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 | **Uso em rua (4G)** | Rascunho do check list salvo no celular (não perde nada se o sinal cair), aviso de sem internet e fotos reduzidas automaticamente. |
 | **Backup** | Automático 1x por dia em `dados/backups` (mantém 60) e botão de backup manual. |
 
+### Excluir registros e impressão
+
+- **Excluir (somente administrador):** botão 🗑 em check list (apaga também itens e fotos), manutenção,
+  abastecimento, usuário e veículo. Sempre pede confirmação. Para veículo é preciso digitar a placa, e todo o
+  histórico dele é apagado (prefira status *Inativo* se ele só saiu da frota). Usuários com registros não são
+  excluídos, para não perder o histórico: desmarque *Usuário ativo*.
+- **Imprimir:** permissão própria em *Perfis de acesso*. Vigilante e supervisor vêm **sem** impressão: o botão
+  some e a impressão pelo navegador sai em branco com o aviso "Impressão não permitida".
+
 ### Perfis de acesso
 O sistema vem com três perfis: **Administrador** (acesso total, inclusive Cadastros e Configurações), **Supervisor** e **Vigilante**.
 Em **Cadastros → Perfis de acesso** o administrador pode **criar novos perfis** (ex.: Gestor de frota, Financeiro, Motorista),
