@@ -25,7 +25,7 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 | **Uso em rua (4G)** | Rascunho do check list salvo no celular (não perde nada se o sinal cair), aviso de sem internet e fotos reduzidas automaticamente. |
 | **Backup** | Automático 1x por dia em `dados/backups` (mantém 60) e botão de backup manual. |
 
-### Painel (menu Gestão → Painel)
+### Painel (primeiro item do menu lateral)
 
 Visão geral com **indicadores** (gasto total, combustível, manutenção, KM rodado, custo por km, consumo médio,
 veículos, check lists, manutenções em aberto e preventivas vencidas) e **gráficos**: gasto e KM por veículo,

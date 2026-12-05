@@ -41,6 +41,7 @@
 <aside class="lateral" id="nav">
   <a class="marca" href="{{ url_for('inicio') }}"><img src="{{ url_for('static', filename='emblema-cmseg.png') }}" alt="CMSeg"><span>CMSeg <b>Frota</b><small>Gestão de frota</small></span></a>
   <nav>
+    {% if ver_valores %}<a href="{{ url_for('painel') }}" class="{{ 'ativo' if ep=='painel' }}">{{ ico('painel') }}<span>Painel</span></a>{% endif %}
     <div class="sec-tit">Operação</div>
     <a href="{{ url_for('inicio') }}" class="{{ 'ativo' if ep=='inicio' }}">{{ ico('inicio') }}<span>Início</span></a>
     {% if pode('checklist') %}<a href="{{ url_for('checklist_novo') }}" class="{{ 'ativo' if ep=='checklist_novo' }}">{{ ico('novo') }}<span>Novo check list</span></a>{% endif %}
@@ -54,7 +55,6 @@
     {% endif %}
     {% if ver_valores or pode('relatorios') %}
     <div class="sec-tit">Gestão</div>
-    {% if ver_valores %}<a href="{{ url_for('painel') }}" class="{{ 'ativo' if ep=='painel' }}">{{ ico('painel') }}<span>Painel</span></a>{% endif %}
     {% if ver_valores %}<a href="{{ url_for('gestao') }}" class="{{ 'ativo' if ep=='gestao' }}">{{ ico('cifrao') }}<span>Gestão de custos</span></a>{% endif %}
     {% if pode('relatorios') %}<a href="{{ url_for('relatorios') }}" class="{{ 'ativo' if ep=='relatorios' }}">{{ ico('grafico') }}<span>Relatórios / KM</span></a>{% endif %}
     {% endif %}
