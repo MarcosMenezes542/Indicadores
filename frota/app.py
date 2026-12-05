@@ -27,7 +27,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "2.1.0"
+VERSAO = "2.2.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -1976,6 +1976,7 @@ def painel():
     pend = db.execute(SQL_SOLIC + " WHERE s.status = 'Pendente'" + (" AND s.veiculo_id = ?" if vid else "")
                       + " ORDER BY s.data_hora", (vid,) if vid else ()).fetchall()
     return render_template("painel.html", d=d_, mes=mes, vid=vid, tipo=tipo, meses=meses, alertas=alertas, pend=pend,
+                           bk=situacao_backup() if g.user["perfil"] == "admin" else None,
                            mes_txt=_rotulo_mes(mes, True) if mes else None,
                            veiculos=db.execute("SELECT id, prefixo, placa FROM veiculos ORDER BY prefixo").fetchall())
 
@@ -2584,48 +2585,333 @@ def configuracoes():
         db.commit()
         flash("Configurações salvas.", "ok")
         return redirect(url_for("configuracoes"))
-    backups = sorted(os.listdir(BACKUP_DIR), reverse=True)[:15]
+    backups = _lista_backups(BACKUP_DIR)[:15]
     return render_template("configuracoes.html", c={k: cfg(k) for k in CONFIG_PADRAO}, backups=backups,
-                           db_path=DB_PATH, backup_dir=BACKUP_DIR, upload_dir=UPLOAD_DIR)
+                           db_path=DB_PATH, backup_dir=BACKUP_DIR, upload_dir=UPLOAD_DIR, bk=situacao_backup(),
+                           discos=discos_disponiveis(), pasta_extra=PASTA_EXTRA, manter=MANTER_BACKUPS,
+                           exportado=(cfg("backup_exportado_em"), cfg("backup_exportado_para")))
+
+
+@app.route("/backup/destino", methods=["POST"])
+@login_required("admin")
+def backup_destino():
+    pasta = request.form.get("backup_extra", "").strip().strip('"')
+    if request.form.get("remover"):
+        _set_cfg_raw(backup_extra="", backup_extra_erro="", backup_extra_ultimo="")
+        flash("Cópia extra desativada. Os backups continuam sendo feitos no servidor.", "aviso")
+        return redirect(url_for("configuracoes") + "#backup")
+    if len(pasta) == 2 and pasta[1] == ":":
+        pasta += "\\"
+    if os.path.abspath(pasta).rstrip("\\/").lower().startswith(os.path.abspath(DATA_DIR).lower()):
+        flash("Escolha um local fora da pasta de dados do sistema (de preferência outro disco).", "erro")
+        return redirect(url_for("configuracoes") + "#backup")
+    erro = _testar_pasta(pasta)
+    if erro:
+        flash(erro, "erro")
+        return redirect(url_for("configuracoes") + "#backup")
+    _set_cfg_raw(backup_extra=pasta, backup_extra_erro="")
+    try:
+        fazer_backup()
+    except Exception as e:  # noqa: BLE001
+        flash(f"Destino salvo, mas o backup falhou: {e}", "erro")
+        return redirect(url_for("configuracoes") + "#backup")
+    if cfg("backup_extra_erro"):
+        flash("Destino salvo, mas a cópia falhou: " + cfg("backup_extra_erro"), "erro")
+    else:
+        flash(f"Pronto! Cópia extra ativada em {os.path.join(pasta, PASTA_EXTRA)} — o primeiro backup já foi copiado.", "ok")
+    return redirect(url_for("configuracoes") + "#backup")
+
+
+# --------------------------------------------------------------------------- #
+# Backup: banco + fotos, no servidor e numa cópia extra em outro disco/HD externo/pendrive
+# --------------------------------------------------------------------------- #
+MANTER_BACKUPS = 60
+PASTA_EXTRA = "CMSeg-Frota-Backup"   # criada dentro do disco/pasta escolhido para a cópia extra
+_backup_lock = threading.Lock()
+
+
+def _db_raw():
+    con = sqlite3.connect(DB_PATH, timeout=15)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def _cfg_raw(chave, padrao=""):
+    con = _db_raw()
+    try:
+        r = con.execute("SELECT valor FROM config WHERE chave = ?", (chave,)).fetchone()
+        return r[0] if r and r[0] is not None else padrao
+    finally:
+        con.close()
+
+
+def _set_cfg_raw(**valores):
+    con = _db_raw()
+    try:
+        with con:
+            for k, v in valores.items():
+                con.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES (?, ?)", (k, v))
+    finally:
+        con.close()
+
+
+def _lista_backups(pasta):
+    try:
+        return sorted((n for n in os.listdir(pasta) if n.startswith("frota_") and n.endswith(".db")), reverse=True)
+    except OSError:
+        return []
+
+
+def _limpar_antigos(pasta):
+    for antigo in _lista_backups(pasta)[MANTER_BACKUPS:]:
+        try:
+            os.remove(os.path.join(pasta, antigo))
+        except OSError:
+            pass
+
+
+def _espelhar_fotos(destino):
+    """Copia para destino/fotos só as fotos que ainda não estão lá (rápido nos dias seguintes)."""
+    alvo = os.path.join(destino, "fotos")
+    os.makedirs(alvo, exist_ok=True)
+    existentes = set(os.listdir(alvo))
+    novas = 0
+    for nome in os.listdir(UPLOAD_DIR):
+        if nome not in existentes and os.path.isfile(os.path.join(UPLOAD_DIR, nome)):
+            shutil.copy2(os.path.join(UPLOAD_DIR, nome), os.path.join(alvo, nome))
+            novas += 1
+    return novas
+
+
+def _testar_pasta(pasta):
+    """Confere se dá para gravar na pasta (disco conectado e com permissão). Retorna mensagem de erro ou None."""
+    if not pasta:
+        return "Nenhuma pasta informada."
+    if not os.path.isdir(pasta):
+        return f"A pasta ou disco {pasta} não foi encontrado (HD externo/pendrive desconectado?)."
+    try:
+        teste = os.path.join(pasta, ".teste_cmseg_frota")
+        with open(teste, "w") as f:
+            f.write("ok")
+        os.remove(teste)
+    except OSError as e:
+        return f"Sem permissão para gravar em {pasta} ({e.strerror or e})."
+    try:
+        if shutil.disk_usage(pasta).free < 200 * 1024 * 1024:
+            return f"Pouco espaço livre em {pasta} (menos de 200 MB)."
+    except OSError:
+        pass
+    return None
+
+
+def copia_extra_destino():
+    base = _cfg_raw("backup_extra")
+    return os.path.join(base, PASTA_EXTRA) if base else None
 
 
 def fazer_backup():
-    nome = f"frota_{datetime.now():%Y%m%d_%H%M%S}.db"
-    destino = os.path.join(BACKUP_DIR, nome)
-    src = sqlite3.connect(DB_PATH)
-    dst = sqlite3.connect(destino)
-    with dst:
-        src.backup(dst)
-    src.close()
-    dst.close()
-    # mantém os 60 backups mais recentes
-    for antigo in sorted(os.listdir(BACKUP_DIR), reverse=True)[60:]:
-        os.remove(os.path.join(BACKUP_DIR, antigo))
-    return nome
+    """Backup completo: cópia do banco (com data/hora) + fotos, na pasta de backup e na cópia extra."""
+    with _backup_lock:
+        nome = f"frota_{datetime.now():%Y%m%d_%H%M%S}.db"
+        destino = os.path.join(BACKUP_DIR, nome)
+        src, dst = sqlite3.connect(DB_PATH, timeout=15), sqlite3.connect(destino)
+        with dst:
+            src.backup(dst)
+        src.close()
+        dst.close()
+        _limpar_antigos(BACKUP_DIR)
+        _espelhar_fotos(BACKUP_DIR)
+        _set_cfg_raw(backup_ultimo=agora(), backup_ultimo_arquivo=nome)
+        # Cópia extra (outro disco / HD externo / pendrive)
+        base = _cfg_raw("backup_extra")
+        if base:
+            erro = _testar_pasta(base)
+            if not erro:
+                try:
+                    extra = os.path.join(base, PASTA_EXTRA)
+                    os.makedirs(extra, exist_ok=True)
+                    shutil.copy2(destino, os.path.join(extra, nome))
+                    _limpar_antigos(extra)
+                    _espelhar_fotos(extra)
+                    with open(os.path.join(extra, "LEIA-ME.txt"), "w", encoding="utf-8") as f:
+                        f.write("Cópia de segurança do CMSeg Frota.\n"
+                                "frota_AAAAMMDD_HHMMSS.db = banco de dados naquela data/hora; fotos = fotos dos check lists.\n"
+                                "Para restaurar: veja Cadastros e configurações > Configurações e backup.\n")
+                except OSError as e:
+                    erro = f"Falha ao copiar para {base}: {e.strerror or e}"
+            if erro:
+                _set_cfg_raw(backup_extra_erro=erro, backup_extra_erro_em=agora())
+            else:
+                _set_cfg_raw(backup_extra_ultimo=agora(), backup_extra_erro="", backup_extra_erro_em="")
+        return nome
 
 
 @app.route("/backup", methods=["POST"])
 @login_required("admin")
 def backup():
-    nome = fazer_backup()
-    flash(f"Backup criado: {nome}", "ok")
+    try:
+        nome = fazer_backup()
+    except Exception as e:  # noqa: BLE001
+        flash(f"Não foi possível fazer o backup: {e}", "erro")
+        return redirect(url_for("configuracoes"))
+    erro = cfg("backup_extra_erro")
+    if cfg("backup_extra") and erro:
+        flash(f"Backup criado no servidor ({nome}), mas a cópia extra falhou: {erro}", "aviso")
+    elif cfg("backup_extra"):
+        flash(f"Backup criado: {nome} — no servidor e na cópia extra ({cfg('backup_extra')}).", "ok")
+    else:
+        flash(f"Backup criado no servidor: {nome}. Configure a cópia extra em outro disco para mais segurança.", "ok")
     return redirect(url_for("configuracoes"))
+
+
+def _tamanho_pasta(pasta):
+    total = 0
+    for raiz, _, arquivos in os.walk(pasta):
+        for n in arquivos:
+            try:
+                total += os.path.getsize(os.path.join(raiz, n))
+            except OSError:
+                pass
+    return total
+
+
+@app.route("/backup/exportar", methods=["POST"])
+@login_required("admin")
+def backup_exportar():
+    """Copia a pasta de backups inteira (todas as cópias do banco + fotos) para um pendrive/HD externo."""
+    volta = redirect(url_for("configuracoes") + "#exportar")
+    pasta = request.form.get("destino", "").strip().strip('"')
+    if len(pasta) == 2 and pasta[1] == ":":
+        pasta += "\\"
+    if pasta and os.path.abspath(pasta).rstrip("\\/").lower().startswith(os.path.abspath(DATA_DIR).lower()):
+        flash("Escolha um local fora da pasta de dados do sistema (pendrive ou HD externo).", "erro")
+        return volta
+    erro = _testar_pasta(pasta)
+    if erro:
+        flash(erro, "erro")
+        return volta
+    try:
+        fazer_backup()  # exporta já com os dados de agora
+    except Exception as e:  # noqa: BLE001
+        flash(f"Não foi possível gerar o backup antes de exportar: {e}", "erro")
+        return volta
+    try:
+        necessario = _tamanho_pasta(BACKUP_DIR)
+        if shutil.disk_usage(pasta).free < necessario + 50 * 1024 * 1024:
+            flash(f"Espaço insuficiente em {pasta}: são necessários cerca de "
+                  f"{necessario / 1024 ** 2:,.0f} MB.".replace(",", "."), "erro")
+            return volta
+    except OSError:
+        pass
+    alvo = os.path.join(pasta, f"CMSeg-Frota-Backup-Exportado-{datetime.now():%Y%m%d_%H%M}")
+    try:
+        with _backup_lock:
+            os.makedirs(alvo, exist_ok=True)
+            bancos = _lista_backups(BACKUP_DIR)
+            for n in bancos:
+                shutil.copy2(os.path.join(BACKUP_DIR, n), os.path.join(alvo, n))
+            fotos = os.path.join(BACKUP_DIR, "fotos")
+            qtd_fotos = 0
+            if os.path.isdir(fotos):
+                shutil.copytree(fotos, os.path.join(alvo, "fotos"), dirs_exist_ok=True)
+                qtd_fotos = len(os.listdir(fotos))
+            with open(os.path.join(alvo, "LEIA-ME.txt"), "w", encoding="utf-8") as f:
+                f.write(f"Exportação dos backups do CMSeg Frota em {datetime.now():%d/%m/%Y %H:%M}.\n\n"
+                        f"- {len(bancos)} cópias do banco de dados (frota_AAAAMMDD_HHMMSS.db = dados naquela data/hora).\n"
+                        f"  A mais recente é {bancos[0] if bancos else '-'}.\n"
+                        f"- Pasta fotos: {qtd_fotos} fotos dos check lists.\n\n"
+                        "Para restaurar em um servidor com o CMSeg Frota instalado:\n"
+                        "1. Menu Iniciar > CMSeg Frota > Parar o sistema.\n"
+                        f"2. Copie o .db desejado para {os.path.dirname(DB_PATH)} com o nome frota.db\n"
+                        "   (renomeie antes o frota.db atual para frota-antigo.db).\n"
+                        f"3. Copie o conteúdo da pasta fotos para {UPLOAD_DIR}.\n"
+                        "4. Menu Iniciar > CMSeg Frota > Iniciar o sistema.\n")
+    except OSError as e:
+        flash(f"Falha ao exportar para {pasta}: {e.strerror or e}. Verifique se o pendrive/HD continua conectado.", "erro")
+        return volta
+    _set_cfg_raw(backup_exportado_em=agora(), backup_exportado_para=alvo)
+    flash(f"Exportação concluída: {len(bancos)} backups e {qtd_fotos} fotos copiados para {alvo}. "
+          "Agora você pode remover o pendrive/HD com segurança (use “Ejetar” no Windows).", "ok")
+    return volta
 
 
 @app.route("/backup/<nome>")
 @login_required("admin")
 def backup_baixar(nome):
+    if nome not in _lista_backups(BACKUP_DIR):
+        abort(404)
     return send_from_directory(BACKUP_DIR, nome, as_attachment=True)
 
 
-def backup_diario():
-    """Cria um backup automático por dia (chamado ao iniciar e a cada requisição de gestor)."""
-    prefixo = f"frota_{datetime.now():%Y%m%d}"
-    if not any(n.startswith(prefixo) for n in os.listdir(BACKUP_DIR)):
+def discos_disponiveis():
+    """Discos do Windows (exceto o do sistema/dados) para sugerir como destino da cópia extra."""
+    res = []
+    if os.name != "nt":
+        return res
+    import ctypes
+    import string
+    k32 = ctypes.windll.kernel32
+    tipos = {2: "Removível (pendrive/HD externo)", 3: "Disco local", 4: "Rede"}
+    disco_dados = os.path.splitdrive(os.path.abspath(DATA_DIR))[0].upper()
+    for letra in string.ascii_uppercase:
+        raiz = f"{letra}:\\"
+        tipo = k32.GetDriveTypeW(raiz)
+        if tipo not in tipos or f"{letra}:" == disco_dados:
+            continue
         try:
+            uso = shutil.disk_usage(raiz)
+        except OSError:
+            continue
+        nome = ctypes.create_unicode_buffer(261)
+        k32.GetVolumeInformationW(raiz, nome, 261, None, None, None, None, 0)
+        res.append({"raiz": raiz, "nome": nome.value or "Sem nome", "tipo": tipos[tipo],
+                    "livre_gb": round(uso.free / 1024 ** 3, 1), "total_gb": round(uso.total / 1024 ** 3, 1)})
+    return res
+
+
+def situacao_backup():
+    """Resumo para a tela de configurações e para o alerta do Painel."""
+    ult, extra, ult_extra, erro = cfg("backup_ultimo"), cfg("backup_extra"), cfg("backup_extra_ultimo"), cfg("backup_extra_erro")
+    avisos = []
+    if not ult or ult[:10] < (date.today() - timedelta(days=1)).isoformat():
+        avisos.append("O backup do servidor está atrasado." if ult else "Ainda não foi feito nenhum backup.")
+    if not extra:
+        avisos.append("A cópia extra em outro disco (HD externo/pendrive) não está configurada.")
+    elif erro:
+        avisos.append("A cópia extra falhou: " + erro)
+    elif not ult_extra or ult_extra[:10] < (date.today() - timedelta(days=2)).isoformat():
+        avisos.append("A cópia extra está desatualizada (mais de 2 dias).")
+    return {"ultimo": ult, "extra": extra, "ultimo_extra": ult_extra, "erro": erro, "avisos": avisos}
+
+
+def backup_diario():
+    """Um backup completo por dia; se a cópia extra falhou (disco desconectado), tenta de novo."""
+    try:
+        hoje_ = date.today().strftime("%Y%m%d")
+        feito_hoje = any(n.startswith(f"frota_{hoje_}") for n in _lista_backups(BACKUP_DIR))
+        extra_pendente = bool(_cfg_raw("backup_extra")) and (
+            bool(_cfg_raw("backup_extra_erro")) or _cfg_raw("backup_extra_ultimo")[:10] != date.today().isoformat())
+        if not feito_hoje or extra_pendente:
             fazer_backup()
-        except Exception as e:  # noqa: BLE001
-            app.logger.warning("Falha no backup automático: %s", e)
+    except Exception as e:  # noqa: BLE001
+        app.logger.warning("Falha no backup automático: %s", e)
+
+
+def _agendador_backup():
+    while True:
+        backup_diario()
+        time.sleep(30 * 60)   # confere a cada 30 minutos
+
+
+_agendador_iniciado = False
+
+
+@app.before_request
+def _iniciar_agendador():
+    global _agendador_iniciado
+    if not _agendador_iniciado:
+        _agendador_iniciado = True
+        threading.Thread(target=_agendador_backup, daemon=True, name="backup").start()
 
 
 @app.after_request
@@ -2638,8 +2924,6 @@ def apos(resp):
     if request.endpoint != "static":
         # Nenhum dado (páginas, fotos, relatórios) pode ser guardado em cache por terceiros (túnel/proxy)
         resp.headers["Cache-Control"] = "private, no-store"
-    if g.get("user") is not None and request.endpoint == "inicio":
-        backup_diario()
     return resp
 
 

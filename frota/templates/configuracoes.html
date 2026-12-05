@@ -18,12 +18,68 @@
 <p class="mut">Itens do check list, tipos de combustível, usuários e perfis de acesso ficam em <a href="{{ url_for('cadastros') }}">Cadastros</a>.</p>
 <button class="btn">Salvar configurações</button>
 </form>
-<div class="card">
-<h2 style="margin-top:0">Backup do banco de dados</h2>
-<p class="mut"><b>Todos os dados ficam somente neste servidor:</b> banco de dados em <code>{{ db_path }}</code> e fotos em <code>{{ upload_dir }}</code>.
-Um backup automático é feito 1x por dia em <code>{{ backup_dir }}</code> (últimos 60 mantidos).
-Guarde também uma cópia em outro disco físico (HD externo/pendrive): se este computador estragar ou for furtado, é o backup que salva os dados.</p>
-<form method="post" action="{{ url_for('backup') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn">Fazer backup agora</button></form>
+<div class="card" id="backup">
+<h2 style="margin-top:0">💾 Backup (cópia de segurança)</h2>
+<p class="mut"><b>Todos os dados ficam somente neste servidor</b> (banco <code>{{ db_path }}</code> e fotos <code>{{ upload_dir }}</code>).
+O sistema faz sozinho <b>1 backup completo por dia</b> (banco + fotos), guardando os últimos {{ manter }}.</p>
+
+<div class="bk-status">
+  <div class="bk-item {{ 'ok' if bk.ultimo and not ('atrasado' in bk.avisos|join or 'Ainda não' in bk.avisos|join) else 'er' }}">
+    <div class="bk-tit">1. No servidor</div>
+    <div>Último backup: <b>{{ bk.ultimo|dt if bk.ultimo else 'nenhum' }}</b></div>
+    <div class="mut"><code>{{ backup_dir }}</code></div></div>
+  <div class="bk-item {{ 'ok' if bk.extra and not bk.erro and bk.ultimo_extra else ('er' if bk.erro else 'av') }}">
+    <div class="bk-tit">2. Cópia extra (outro disco / HD externo / pendrive)</div>
+    {% if bk.extra %}<div>Destino: <b><code>{{ bk.extra }}{{ '' if bk.extra.endswith('\\') else '\\' }}{{ pasta_extra }}</code></b></div>
+      <div>Última cópia: <b>{{ bk.ultimo_extra|dt if bk.ultimo_extra else 'nenhuma' }}</b></div>
+      {% if bk.erro %}<div style="color:var(--er)"><b>⚠ {{ bk.erro }}</b><br>Conecte o disco: o sistema tenta de novo sozinho a cada 30 minutos.</div>{% endif %}
+    {% else %}<div><b>Não configurada.</b> Se este computador quebrar ou for furtado, sem a cópia extra os dados se perdem.</div>{% endif %}
+  </div>
+</div>
+
+<form method="post" action="{{ url_for('backup') }}" style="margin:12px 0"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn">💾 Fazer backup agora{{ ' (servidor + cópia extra)' if bk.extra }}</button></form>
+
+<h3>{{ 'Trocar o local' if bk.extra else 'Ativar' }} da cópia extra</h3>
+{% if discos %}<p class="mut" style="margin-top:0">Discos encontrados neste computador — clique para escolher:</p>
+<div class="bk-discos">{% for d in discos %}
+  <button type="button" class="bk-disco" onclick="document.getElementById('bk-pasta').value='{{ d.raiz|replace('\\','\\\\') }}'">
+    <b>{{ d.raiz }}</b> {{ d.nome }}<small>{{ d.tipo }} · {{ d.livre_gb|string|replace('.', ',') }} GB livres de {{ d.total_gb|string|replace('.', ',') }} GB</small></button>{% endfor %}</div>
+{% else %}<p class="mut" style="margin-top:0">Nenhum outro disco encontrado agora. Conecte o HD externo ou pendrive e recarregue a página, ou informe a pasta abaixo.</p>{% endif %}
+<form method="post" action="{{ url_for('backup_destino') }}" class="bk-form">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="campo" style="flex:1 1 320px"><label>Disco ou pasta de destino</label><input name="backup_extra" id="bk-pasta" value="{{ bk.extra }}" placeholder="Ex.: E:\  ou  D:\Backups  ou  \\servidor2\backup"></div>
+  <button class="btn">Testar e salvar</button>
+  {% if bk.extra %}<button class="btn sec" name="remover" value="1" onclick="return confirm('Desativar a cópia extra?')">Desativar</button>{% endif %}
+</form>
+<p class="mut">Dentro do local escolhido o sistema cria a pasta <b>{{ pasta_extra }}</b>. Use de preferência um <b>HD externo que fique ligado</b> ao servidor; se usar pendrive, conecte-o pelo menos uma vez por semana — o sistema avisa quando a cópia estiver atrasada.</p>
+
+<div class="bk-exportar" id="exportar">
+<h3 style="margin-top:0">📤 Exportar backups para pendrive ou HD externo</h3>
+<p class="mut" style="margin-top:0">Copia <b>a pasta de backups inteira</b> (todas as cópias do banco + fotos) para o local escolhido,
+numa pasta nova <code>CMSeg-Frota-Backup-Exportado-AAAAMMDD_HHMM</code>. Antes de copiar, o sistema faz um backup novo, então a exportação sai com os dados de agora.
+Ideal para levar uma cópia para <b>fora da empresa</b> (cofre, outra unidade).</p>
+{% if discos %}<div class="bk-discos">{% for d in discos %}
+  <button type="button" class="bk-disco" onclick="document.getElementById('exp-pasta').value='{{ d.raiz|replace('\\','\\\\') }}'">
+    <b>{{ d.raiz }}</b> {{ d.nome }}<small>{{ d.tipo }} · {{ d.livre_gb|string|replace('.', ',') }} GB livres</small></button>{% endfor %}</div>
+{% else %}<p class="mut">Nenhum pendrive/HD encontrado agora. Conecte-o e <a href="{{ url_for('configuracoes') }}#exportar">recarregue a página</a>, ou digite o caminho abaixo.</p>{% endif %}
+<form method="post" action="{{ url_for('backup_exportar') }}" class="bk-form" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Exportando… aguarde';">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="campo" style="flex:1 1 320px"><label>Pendrive, HD externo ou pasta de destino</label><input name="destino" id="exp-pasta" required placeholder="Ex.: E:\  ou  F:\Backups CMSeg"></div>
+  <button class="btn">📤 Exportar backups</button>
+</form>
+{% if exportado[0] %}<p class="mut" style="margin-bottom:0">Última exportação: <b>{{ exportado[0]|dt }}</b> para <code>{{ exportado[1] }}</code></p>{% endif %}
+</div>
+
+<details style="margin-top:10px"><summary><b>Como restaurar um backup</b></summary>
+<ol>
+  <li>Pare o sistema: Menu Iniciar → CMSeg Frota → <i>Parar o sistema</i>.</li>
+  <li>Na pasta <code>{{ db_path|replace('frota.db', '') }}</code>, renomeie <code>frota.db</code> para <code>frota-antigo.db</code> (por segurança).</li>
+  <li>Copie o backup desejado (ex.: <code>frota_20261205_103000.db</code>) para essa pasta e renomeie-o para <code>frota.db</code>.</li>
+  <li>Copie o conteúdo da pasta <code>fotos</code> do backup para <code>{{ upload_dir }}</code>.</li>
+  <li>Inicie novamente: Menu Iniciar → CMSeg Frota → <i>Iniciar o sistema</i> (ou reinicie o computador).</li>
+</ol></details>
+
+<h3>Backups no servidor</h3>
 <ul>{% for b in backups %}<li><a href="{{ url_for('backup_baixar', nome=b) }}">{{ b }}</a></li>{% else %}<li class="mut">Nenhum backup ainda.</li>{% endfor %}</ul>
 </div>
 {% endblock %}

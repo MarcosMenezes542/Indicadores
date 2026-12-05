@@ -28,6 +28,7 @@
 </div>
 {% else %}<div class="card mut">✅ Nenhum veículo precisa de manutenção agora{{ ' (para o veículo filtrado)' if vid }}.</div>{% endif %}
 
+{% if bk and bk.avisos %}<div class="flash {{ 'erro' if bk.erro or not bk.ultimo else 'aviso' }} bk-aviso">💾 <b>Backup:</b> {{ bk.avisos|join(' ') }} <a href="{{ url_for('configuracoes') }}#backup">Resolver agora</a></div>{% endif %}
 <h2 class="pn-tit">Indicadores</h2>
 <div class="gr-kpis pn-kpis">
   <div class="gr-kpi destaque"><div class="l">Gasto total</div><div class="n">{{ k.gasto|moeda }}</div><div class="gr-mini">Combustível + manutenção</div></div>

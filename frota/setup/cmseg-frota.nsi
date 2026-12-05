@@ -200,6 +200,10 @@ Depois de corrigir (ex.: conectar à internet), execute o instalador novamente."
   !insertmacro AtalhoScript "$SMPROGRAMS\${APP}\Configurar acesso pelos celulares" "celulares.ps1" "Cria o link HTTPS para supervisores e vigilantes"
   !insertmacro AtalhoScript "$SMPROGRAMS\${APP}\Diagnóstico" "diagnostico.ps1" "Verifica o funcionamento do sistema"
   !insertmacro AtalhoScript "$SMPROGRAMS\${APP}\Redefinir senha do administrador" "resetar_senha.ps1" "Volta a senha do admin para admin123"
+  CreateShortCut "$SMPROGRAMS\${APP}\Parar o sistema.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" \
+'-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\instalador\parar_iniciar.ps1" -Acao parar' "$INSTDIR\static\favicon.ico" 0 SW_SHOWNORMAL "" "Para o sistema (para restaurar um backup)"
+  CreateShortCut "$SMPROGRAMS\${APP}\Iniciar o sistema.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" \
+'-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\instalador\parar_iniciar.ps1" -Acao iniciar' "$INSTDIR\static\favicon.ico" 0 SW_SHOWNORMAL "" "Inicia o sistema novamente"
   CreateShortCut "$SMPROGRAMS\${APP}\Endereços de acesso.lnk" "$WINDIR\notepad.exe" '"$INSTDIR\LINKS-DE-ACESSO.txt"' "$WINDIR\notepad.exe" 0
   CreateShortCut "$SMPROGRAMS\${APP}\Pasta de dados e backups.lnk" "$WINDIR\explorer.exe" '"$INSTDIR\dados"' "$WINDIR\explorer.exe" 0
   CreateShortCut "$SMPROGRAMS\${APP}\Desinstalar ${APP}.lnk" "$INSTDIR\Desinstalar.exe" "" "$INSTDIR\Desinstalar.exe" 0

@@ -23,7 +23,7 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 | **Cadastros (administrador)** | Aba única com: **usuários** (perfil, matrícula, telefone, senha, ativar/desativar), **perfis de acesso** (o que supervisor e vigilante podem fazer: abastecimentos, acesso pelo computador, ver valores), **veículos**, **tipos de manutenção** (preventivos com intervalo em km/dias e corretivos, com opção de aplicar à frota toda), **oficinas e postos**, **tipos de combustível** e **itens do check list**. |
 | **Localização GPS** | Cada check list registra onde o celular estava (latitude/longitude e precisão), com mapa e link para o Google Maps. Pode ser opcional ou obrigatório (Configurações). |
 | **Uso em rua (4G)** | Rascunho do check list salvo no celular (não perde nada se o sinal cair), aviso de sem internet e fotos reduzidas automaticamente. |
-| **Backup** | Automático 1x por dia em `dados/backups` (mantém 60) e botão de backup manual. |
+| **Backup** | Automático 1x por dia (banco + fotos) em `dados/backups` (mantém 60), **cópia extra automática em outro disco/HD externo/pendrive**, botão de backup manual e botão **📤 Exportar backups** para pendrive/HD externo. |
 
 ### Menu lateral (sem itens repetidos)
 
@@ -120,8 +120,9 @@ guardado em serviço de hospedagem ou nuvem.
   aparece só como números. O administrador pode ligar o mapa em Configurações, ciente de que as coordenadas serão
   enviadas a esses serviços ao visualizar.
 - **Sem dependências externas:** telas, fontes, ícones e logo são servidos pelo próprio servidor.
-- **Proteção contra perda:** como os dados ficam em uma única máquina, mantenha o backup em **outro disco físico**
-  (`FROTA_BACKUP` em `configuracao.txt`) e, periodicamente, uma cópia em HD externo/pendrive guardado em outro local.
+- **Proteção contra perda:** como os dados ficam em uma única máquina, ative a **cópia extra** em outro disco/HD externo
+  (*Cadastros e configurações → ⚙ Configurações e backup*) e, periodicamente, use **📤 Exportar backups** para levar
+  uma cópia num pendrive/HD guardado em outro local.
 
 ## Endereços de acesso (links)
 
@@ -165,7 +166,7 @@ contra quem altera o navegador de propósito.
 Depois de instalado:
 - **Área de Trabalho:** atalho **CMSeg Frota** — abre o sistema em janela própria, como um aplicativo.
 - **Menu Iniciar → CMSeg Frota:** o sistema, *Configurar acesso pelos celulares*, *Endereços de acesso*,
-  *Diagnóstico*, *Redefinir senha do administrador*, *Pasta de dados e backups* e *Desinstalar*.
+  *Diagnóstico*, *Redefinir senha do administrador*, *Parar o sistema*, *Iniciar o sistema*, *Pasta de dados e backups* e *Desinstalar*.
 - Aparece em **Configurações do Windows → Aplicativos instalados** como "CMSeg Frota".
 - **Atualizar:** execute o `CMSeg-Frota-Setup.exe` da nova versão — dados e configurações são mantidos.
 - **Desinstalar:** pergunta se deve apagar os dados (padrão: **manter**).
@@ -210,4 +211,11 @@ Configurações do servidor (pasta dos dados, pasta dos backups, porta) ficam no
 ## Backup e segurança dos dados
 - Todos os dados ficam em `dados/` (banco `frota.db`, fotos em `dados/fotos`, backups em `dados/backups`).
 - Copie a pasta `dados/` periodicamente para outro disco, pendrive ou nuvem da empresa.
-- Para restaurar: pare o sistema, substitua `dados/frota.db` pelo backup desejado e inicie novamente.
+- **Cópia extra automática:** em *⚙ Configurações e backup*, escolha outro disco, HD externo ou pendrive. Todo backup
+  (diário ou manual) é copiado também para `<disco>\CMSeg-Frota-Backup` (banco + fotos). Se o disco estiver desconectado,
+  o sistema tenta de novo a cada 30 minutos e mostra um aviso no Painel.
+- **📤 Exportar backups:** copia a pasta de backups inteira (todas as cópias do banco + fotos) para um pendrive/HD externo,
+  na pasta `CMSeg-Frota-Backup-Exportado-AAAAMMDD_HHMM`, com um `LEIA-ME.txt` explicando como restaurar.
+  Antes de copiar, um backup novo é feito.
+- Para restaurar: Menu Iniciar → CMSeg Frota → *Parar o sistema*; renomeie `dados/frota.db` para `frota-antigo.db`;
+  copie o backup desejado com o nome `frota.db` e as fotos para `dados/fotos`; depois *Iniciar o sistema*.
