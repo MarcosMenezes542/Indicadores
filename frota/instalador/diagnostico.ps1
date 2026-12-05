@@ -1,6 +1,15 @@
-﻿# Diagnóstico do Sistema de Frotas CMSeg: gera um relatório na Área de Trabalho para enviar ao suporte
+﻿# CMSeg Frota - Diagnóstico: gera um relatório na Área de Trabalho para enviar ao suporte
+# Pede permissão de administrador, se necessário
+$adm = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $adm) {
+    Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    exit
+}
+$Host.UI.RawUI.WindowTitle = 'CMSeg Frota'
 $ErrorActionPreference = 'Continue'
-$Destino = 'C:\CMSegFrota'; $Porta = 5000; $NomeTarefa = 'CMSeg Frota'
+$Destino = Split-Path -Parent $PSScriptRoot
+$Porta = 5000; $NomeTarefa = 'CMSeg Frota'
+
 $desk = [Environment]::GetFolderPath('Desktop')
 $saida = Join-Path $desk 'CMSeg Frota - Diagnostico.txt'
 $r = New-Object System.Collections.Generic.List[string]
@@ -9,10 +18,10 @@ function Secao($t) { $r.Add(''); $r.Add("===== $t =====") }
 
 $r.Add('CMSeg Frota - Diagnóstico'); $r.Add("Data: $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')")
 try { $os = Get-CimInstance Win32_OperatingSystem; $r.Add("Windows: $($os.Caption) $($os.Version)") } catch {}
-$r.Add("Pasta do pacote: $(Split-Path -Parent $PSScriptRoot)")
+$r.Add("Pasta do sistema: $Destino")
 
 Secao 'Instalação'
-Item 'Pasta C:\CMSegFrota existe' (Test-Path "$Destino\app.py") ''
+Item 'Arquivos do sistema' (Test-Path "$Destino\app.py") $Destino
 $venvPy = "$Destino\.venv\Scripts\python.exe"
 Item 'Ambiente Python do sistema' (Test-Path $venvPy) $venvPy
 if (Test-Path $venvPy) {
@@ -23,7 +32,7 @@ $t = Get-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue
 if ($t) {
     $i = Get-ScheduledTaskInfo -TaskName $NomeTarefa
     Item 'Início automático (tarefa agendada)' $true "estado: $($t.State); último resultado: $($i.LastTaskResult); última execução: $($i.LastRunTime)"
-} else { Item 'Início automático (tarefa agendada)' $false 'não existe - o INSTALAR.bat não chegou ao passo 5' }
+} else { Item 'Início automático (tarefa agendada)' $false 'não existe - reinstale o CMSeg Frota' }
 
 Secao 'Funcionamento'
 $proc = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*app.py*' }

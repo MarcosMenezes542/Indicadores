@@ -66,34 +66,29 @@ são bloqueados para eles e liberados apenas para administradores (pode ser desl
 A identificação é feita pelo navegador do aparelho: impede o uso no dia a dia, mas não é uma barreira
 contra quem altera o navegador de propósito.
 
-## Instalação no servidor (Windows 10/11) — automática
+## Instalação no servidor (Windows 10/11 64 bits)
 
-1. Baixe o sistema e **descompacte** o ZIP. (Se o Windows avisar sobre arquivo da internet, clique com o botão direito
-   no ZIP → Propriedades → marque **Desbloquear** → OK, antes de descompactar.)
-2. Abra a pasta `frota` e dê **dois cliques em `INSTALAR.bat`**. Aceite a permissão de administrador.
-3. Responda às poucas perguntas (todas têm resposta padrão — basta ENTER). O instalador faz sozinho:
+1. Execute **`CMSeg-Frota-Setup.exe`** e clique em **Instalar** (se o Windows mostrar "O Windows protegeu o
+   computador", clique em *Mais informações → Executar assim mesmo*).
+2. O instalador faz tudo sozinho: instala o Python (se faltar), os componentes, configura o início automático com o
+   Windows, firewall, energia e backup em 2º disco (se houver), e **localiza e mantém os dados já registrados**
+   (com backup antes de qualquer troca).
+3. Na tela final, marque **"Configurar agora o acesso pelos celulares"** para criar o link HTTPS (Tailscale).
 
-| Etapa | O que faz |
-|---|---|
-| 1. Cópia | Instala em `C:\CMSegFrota` (fora do OneDrive, para os dados não irem à nuvem) |
-| 2. Python | Instala o Python 3.12 se não houver |
-| 3. Componentes | Instala Flask/Waitress |
-| 4. Backup | Se houver um 2º disco, oferece guardar os backups nele |
-| 5. Servidor | Firewall, desativa suspensão na tomada, **inicia junto com o Windows** (mesmo sem ninguém logado) e reinicia sozinho se cair |
-| 6. Celulares | Instala o Tailscale e cria o **link HTTPS** dos celulares (você só faz o login na conta) |
-| 7. Atalhos | Atalho **"CMSeg Frota"** e arquivo **"CMSeg Frota - Links.txt"** com todos os endereços na Área de Trabalho |
+Depois de instalado:
+- **Área de Trabalho:** atalho **CMSeg Frota** — abre o sistema em janela própria, como um aplicativo.
+- **Menu Iniciar → CMSeg Frota:** o sistema, *Configurar acesso pelos celulares*, *Endereços de acesso*,
+  *Diagnóstico*, *Redefinir senha do administrador*, *Pasta de dados e backups* e *Desinstalar*.
+- Aparece em **Configurações do Windows → Aplicativos instalados** como "CMSeg Frota".
+- **Atualizar:** execute o `CMSeg-Frota-Setup.exe` da nova versão — dados e configurações são mantidos.
+- **Desinstalar:** pergunta se deve apagar os dados (padrão: **manter**).
+- Registros: `C:\CMSegFrota\dados\sistema.log` e `%TEMP%\cmseg_frota_instalacao.log`.
 
-4. Ao final o navegador abre o sistema. Primeiro acesso: usuário **`admin`**, senha **`admin123`** (o sistema obriga a trocar).
+**Gerar o instalador** (para desenvolvedores, em Linux com `makensis`): `setup/gerar_instalador.sh` →
+`setup/build/CMSeg-Frota-Setup.exe`.
 
-**Atualizar o sistema:** baixe a nova versão e rode o `INSTALAR.bat` dela — os dados e configurações são mantidos.
-**Trocar de máquina:** instale na nova máquina e copie a pasta `C:\CMSegFrota\dados` da antiga (com o sistema parado).
-**Esqueceu a senha do admin:** `RESETAR-SENHA.bat` (no servidor) volta para `admin` / `admin123`.
-**Problemas:** `DIAGNOSTICO.bat` gera um relatório na Área de Trabalho.
-**Desinstalar:** `DESINSTALAR.bat` (mantém os dados, a menos que você digite APAGAR).
-**Registro de funcionamento:** `C:\CMSegFrota\dados\sistema.log` · Registro da instalação: `%TEMP%\cmseg_frota_instalacao.log`.
-
-### Instalação manual (alternativa / Linux)
-`iniciar_windows.bat` (ou `./iniciar_linux.sh`) liga o sistema sem instalar como serviço — útil para um teste rápido.
+### Execução manual (testes)
+`iniciar_windows.bat` (ou `./iniciar_linux.sh`) liga o sistema sem instalar como serviço.
 
 ### Acesso na rede local da empresa
 - Quem estiver na **mesma rede (Wi-Fi) do servidor** pode abrir `http://IP-DO-SERVIDOR:5000`.
@@ -110,7 +105,7 @@ Supervisores e vigilantes em outros locais acessam por um **endereço HTTPS fixo
 **Passo a passo completo em [ACESSO_REMOTO.md](ACESSO_REMOTO.md).**
 
 ### Iniciar automaticamente com o Windows
-Já configurado pelo `INSTALAR.bat`: o sistema inicia sozinho quando o servidor liga, mesmo sem ninguém logado,
+Já configurado pelo instalador: o sistema inicia sozinho quando o servidor liga, mesmo sem ninguém logado,
 e é reiniciado automaticamente se parar.
 
 ## Configurações úteis

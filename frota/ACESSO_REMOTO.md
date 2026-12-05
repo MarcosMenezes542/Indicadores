@@ -17,8 +17,9 @@ Vantagens:
 **Os dados continuam armazenados somente no servidor da empresa.** O serviço de túnel apenas transporta a conexão;
 não guarda banco de dados, fotos nem relatórios.
 
-> **Mais fácil:** o `INSTALAR.bat` faz a Opção B (Tailscale) automaticamente no passo 6. Os passos abaixo
-> são para quem preferir configurar manualmente.
+> **Mais fácil:** use **Menu Iniciar → CMSeg Frota → Configurar acesso pelos celulares** (ou marque a opção na
+> tela final do instalador): a Opção B (Tailscale) é configurada automaticamente e o link é copiado.
+> Os passos abaixo são para quem preferir configurar manualmente.
 
 Escolha **uma** das opções abaixo. Diferença importante sobre privacidade:
 
@@ -74,7 +75,7 @@ Para conferir: `tailscale funnel status`. Para desligar: `tailscale funnel --htt
 ## Depois de configurar o túnel
 
 1. **Deixe o servidor sempre ligado** (desative suspensão/hibernação nas opções de energia do Windows).
-2. O `INSTALAR.bat` já deixa o sistema iniciando sozinho e, no passo 6, configura o Tailscale automaticamente.
+2. O instalador já deixa o sistema iniciando sozinho com o Windows.
 3. Teste do celular **com o Wi-Fi desligado** (só 4G): abra o endereço HTTPS e faça login.
 4. Envie o endereço aos supervisores e vigilantes e peça para tocarem em **⋮ → Adicionar à tela inicial**.
 

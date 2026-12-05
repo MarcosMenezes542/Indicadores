@@ -24,6 +24,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
+VERSAO = "1.0.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -484,7 +485,7 @@ def contexto():
         session["csrf"] = secrets.token_hex(16)
     return {
         "csrf": session["csrf"], "user": g.get("user"), "PERFIS": PERFIS,
-        "empresa": cfg("empresa"), "mapa_externo": cfg("mapa_externo") == "1", "agora_ano": date.today().year, "agora_txt": datetime.now().strftime("%d/%m/%Y %H:%M"), "STATUS_GPS": STATUS_GPS, "link_mapa": link_mapa,
+        "VERSAO": VERSAO, "empresa": cfg("empresa"), "mapa_externo": cfg("mapa_externo") == "1", "agora_ano": date.today().year, "agora_txt": datetime.now().strftime("%d/%m/%Y %H:%M"), "STATUS_GPS": STATUS_GPS, "link_mapa": link_mapa,
     }
 
 
