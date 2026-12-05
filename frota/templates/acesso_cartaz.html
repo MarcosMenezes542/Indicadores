@@ -1,0 +1,24 @@
+<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><title>Cartaz de acesso · {{ empresa }}</title>
+<style>
+body{font-family:system-ui,"Segoe UI",Roboto,sans-serif;margin:0;color:#1a1a1a;display:flex;justify-content:center}
+.folha{width:180mm;padding:14mm 0;text-align:center}
+.logo{height:110px}h1{font-size:30px;margin:14px 0 4px}.sub{font-size:18px;color:#444;margin-bottom:18px}
+.qr svg{width:95mm;height:95mm}.link{font-size:20px;font-weight:700;margin:10px 0 22px;word-break:break-all}
+ol{text-align:left;font-size:17px;line-height:1.55;margin:0 auto;max-width:150mm}
+.rod{margin-top:22px;color:#555;font-size:14px}
+@media print{.nao-imprimir{display:none}}
+.nao-imprimir{margin:16px;padding:10px 18px;font-size:16px;background:#f7941d;border:0;border-radius:10px;cursor:pointer;font-weight:600}
+</style></head><body>
+<div class="folha">
+<button class="nao-imprimir" onclick="print()">🖨 Imprimir</button>
+<img class="logo" src="{{ url_for('static', filename='logo-cmseg.png') }}" alt="CMSeg">
+<h1>CMSeg Frota</h1><div class="sub">Check list da VTR e abastecimentos pelo celular</div>
+{% if link %}<div class="qr">{{ qr|safe }}</div><div class="link">{{ link }}</div>{% else %}<p><b>Link ainda não configurado.</b></p>{% endif %}
+<ol>
+<li>Aponte a câmera do celular para o QR Code (ou digite o endereço acima).</li>
+<li>Entre com o seu <b>usuário</b> e <b>senha</b> (peça ao administrador).</li>
+<li>Crie o atalho na tela inicial: Android → menu ⋮ → <b>Adicionar à tela inicial</b>; iPhone → Compartilhar → <b>Adicionar à Tela de Início</b>.</li>
+<li>Permita a <b>localização</b> quando o celular perguntar.</li>
+</ol>
+<div class="rod">Uso exclusivo da equipe {{ empresa }}. Não compartilhe sua senha.</div>
+</div></body></html>

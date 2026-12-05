@@ -1,0 +1,28 @@
+{% extends 'base.html' %}{% block titulo %}Acesso de {{ u.nome }}{% endblock %}
+{% block conteudo %}
+<h1>Cadastros</h1>
+{% include '_abas_cadastro.html' %}
+<div class="card">
+<h2 style="margin-top:0">Enviar acesso para {{ u.nome }}</h2>
+{% if senha %}<div class="flash aviso">🔑 A senha inicial <b>{{ senha }}</b> está na mensagem abaixo. Ela aparece <b>só agora</b>: envie antes de sair desta página. No primeiro acesso, {{ u.nome.split(' ')[0] }} vai criar a própria senha.</div>{% endif %}
+{% if not link %}<div class="flash erro">O link dos celulares ainda não foi criado. Veja como em <a href="{{ url_for('acesso_celular') }}">Cadastros → Acesso pelo celular</a>.</div>{% endif %}
+<div class="acesso-topo">
+  {% if qr %}<div class="acesso-qr">{{ qr|safe }}</div>{% endif %}
+  <div style="flex:1;min-width:260px">
+    <textarea id="msg" rows="11" readonly>{{ msg }}</textarea>
+    <div class="acesso-botoes">
+      <a class="btn" target="_blank" rel="noopener" href="https://wa.me/{{ wa }}?text={{ msg|urlencode }}">💬 Enviar no WhatsApp{{ ' para ' ~ u.telefone if wa }}</a>
+      <button type="button" class="btn sec" onclick="Copiar.de('msg', this)">📋 Copiar mensagem</button>
+      <button type="button" class="btn sec" id="compartilhar" hidden>Compartilhar…</button>
+      <a class="btn sec" href="{{ url_for('usuarios') }}">Concluir</a>
+    </div>
+    {% if not wa %}<p class="mut">Dica: cadastre o telefone do usuário para o botão do WhatsApp abrir direto a conversa com ele.</p>{% endif %}
+  </div>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}{% include '_copiar.html' %}
+<script>
+if (navigator.share) { const b = document.getElementById('compartilhar'); b.hidden = false;
+  b.onclick = () => navigator.share({text: document.getElementById('msg').value}).catch(() => {}); }
+</script>{% endblock %}

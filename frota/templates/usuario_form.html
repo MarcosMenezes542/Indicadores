@@ -18,6 +18,7 @@
 {% if not novo %}<label><input type="checkbox" name="ativo" value="1" {{ 'checked' if u.ativo }}> Usuário ativo (desmarque para bloquear o acesso)</label><br><br>{% endif %}
 <button class="btn">Salvar</button> <a class="btn sec" href="{{ url_for('usuarios') }}">Voltar</a>
 <a class="btn sec" href="{{ url_for('perfis') }}">Ver permissões dos perfis</a>
+{% if not novo and u.perfil != 'admin' %}<a class="btn sec" href="{{ url_for('usuario_acesso', uid=u.id) }}">📱 Enviar acesso pelo celular</a>{% endif %}
 </form>
 {% endblock %}
 {% block scripts %}<script>

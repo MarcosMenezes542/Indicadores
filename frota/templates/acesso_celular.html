@@ -1,0 +1,59 @@
+{% extends 'base.html' %}{% block titulo %}Acesso pelo celular{% endblock %}
+{% block conteudo %}
+<h1>Cadastros</h1>
+{% include '_abas_cadastro.html' %}
+{% if link %}
+<div class="acesso-topo card">
+  <div class="acesso-qr">{{ qr|safe }}</div>
+  <div style="flex:1;min-width:260px">
+    <div class="mut">Link para supervisores e vigilantes ({{ origem }})</div>
+    <div class="acesso-link" id="link">{{ link }}</div>
+    <div class="acesso-botoes">
+      <button type="button" class="btn" onclick="Copiar.texto('{{ link }}', this)">📋 Copiar link</button>
+      <a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text={{ msg_geral|urlencode }}">💬 Enviar no WhatsApp</a>
+      <button type="button" class="btn sec" onclick="Copiar.de('msg-geral', this)">Copiar mensagem</button>
+      <a class="btn sec" href="{{ url_for('acesso_cartaz') }}" target="_blank">🖨 Imprimir cartaz com QR Code</a>
+    </div>
+    <p class="mut" style="margin:10px 0 0">O QR Code pode ser lido pela câmera do celular. O link funciona pelo 4G ou por qualquer Wi-Fi, desde que este computador esteja ligado e com internet.</p>
+  </div>
+</div>
+{% else %}
+<div class="card flash aviso" style="display:block">
+  <h2 style="margin-top:0">O link dos celulares ainda não foi criado</h2>
+  <p>Faça isto <b>uma única vez</b> no computador onde o sistema está instalado:</p>
+  <ol>
+    <li>Botão <b>Iniciar</b> do Windows → <b>CMSeg Frota</b> → <b>Configurar acesso pelos celulares</b> (clique em <b>Sim</b> se o Windows pedir).</li>
+    <li>Abra o endereço <b>https://login.tailscale.com/…</b> que aparecer e entre com uma conta Google ou Microsoft da empresa.</li>
+    <li>Se aparecer um segundo link falando em <b>Funnel</b>, abra-o e clique em <b>Enable</b>.</li>
+    <li>Volte a esta página e atualize (F5): o link e o QR Code aparecem aqui prontos para enviar.</li>
+  </ol>
+</div>
+{% endif %}
+
+<div class="card"><h2 style="margin-top:0">Mensagem para a equipe</h2>
+<textarea id="msg-geral" rows="9" readonly>{{ msg_geral }}</textarea></div>
+
+<h2>Enviar acesso para cada pessoa</h2>
+<div class="tbl"><table>
+<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th class="esconde-cel">Telefone</th><th></th></tr>
+{% for u in equipe %}<tr>
+<td><b>{{ u.nome }}</b>{% if u.trocar_senha %} <span class="tag av" title="Ainda não fez o primeiro acesso">1º acesso pendente</span>{% endif %}</td>
+<td>{{ u.login }}</td><td>{{ PERFIS.get(u.perfil, u.perfil) }}</td><td class="esconde-cel">{{ u.telefone or '—' }}</td>
+<td style="white-space:nowrap">
+  {% set num = wa(u.telefone) %}
+  <a class="btn peq" target="_blank" rel="noopener" href="https://wa.me/{{ num }}?text={{ msgs[u.id]|urlencode }}" title="{{ 'Abre a conversa com ' ~ u.telefone if num else 'Cadastre o telefone para abrir direto a conversa' }}">💬 WhatsApp</a>
+  <button type="button" class="btn sec peq" onclick="Copiar.texto(document.getElementById('m{{ u.id }}').value, this)">Copiar</button>
+  <a class="btn sec peq" href="{{ url_for('usuario_editar', uid=u.id) }}" title="Redefinir a senha e enviar o acesso com a nova senha">Nova senha</a>
+  <textarea id="m{{ u.id }}" hidden>{{ msgs[u.id] }}</textarea></td></tr>
+{% else %}<tr><td colspan="5" class="mut">Nenhum supervisor ou vigilante cadastrado. <a href="{{ url_for('usuario_novo') }}">Cadastrar usuário</a></td></tr>{% endfor %}
+</table></div>
+<p class="mut">Por segurança, as senhas não ficam guardadas de forma legível. A senha inicial aparece na mensagem só logo depois de criar o usuário ou redefinir a senha. Para os demais, a mensagem diz que a senha será passada pelo administrador.</p>
+
+<details class="card"><summary><b>Usar outro endereço (avançado)</b></summary>
+<form method="post" style="margin-top:12px"><input type="hidden" name="_csrf" value="{{ csrf }}">
+<div class="campo"><label>Link dos celulares</label><input name="link_celular" value="{{ manual }}" placeholder="https://… (deixe em branco para detectar automaticamente)"></div>
+<button class="btn sec">Salvar</button>
+<p class="mut">Use somente se o acesso pela internet for feito por outro serviço (por exemplo, Cloudflare Tunnel com domínio próprio). Precisa começar com https://.</p>
+</form></details>
+{% endblock %}
+{% block scripts %}{% include '_copiar.html' %}{% endblock %}

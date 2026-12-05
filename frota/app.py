@@ -8,9 +8,11 @@ Banco de dados: SQLite (arquivo local em ./dados/frota.db)
 """
 import csv
 import io
+import json
 import os
 import secrets
 import shutil
+import subprocess
 import sqlite3
 import threading
 import time
@@ -24,7 +26,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "1.4.0"
+VERSAO = "1.5.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -214,6 +216,7 @@ CONFIG_PADRAO = {
     "somente_celular": "1",
     "mapa_externo": "0",  # 0 = nenhuma coordenada é enviada a serviços de mapa externos
     "tipos_combustivel": TIPOS_COMBUSTIVEL_PADRAO,
+    "link_celular": "",  # vazio = detectar automaticamente (Tailscale Funnel)
     **{f"perm_{pf}_{k}": d[k] for pf, d in PERMISSOES_PADRAO.items() for k in ("abastecer", "computador", "valores")
        if k in d},
 }
@@ -1715,7 +1718,7 @@ def cadastros():
          "combustiveis": len(tipos_combustivel()), "itens": len(itens_checklist())}
     por_perfil = {r[0]: r[1] for r in db.execute("SELECT perfil, COUNT(*) FROM usuarios WHERE ativo = 1 GROUP BY perfil")}
     n["perfis"] = q("SELECT COUNT(*) FROM perfis")
-    return render_template("cadastros.html", n=n, por_perfil=por_perfil)
+    return render_template("cadastros.html", n=n, por_perfil=por_perfil, link=link_celular()[0])
 
 
 @app.route("/usuarios")
@@ -1754,12 +1757,16 @@ def usuario_novo():
             flash("O login não pode ter espaços.", "erro")
         else:
             try:
-                db.execute("INSERT INTO usuarios (nome, login, senha_hash, perfil, trocar_senha, matricula, telefone)"
-                           " VALUES (?,?,?,?,1,?,?)", (nome, login_, generate_password_hash(senha), perfil,
-                                                       f.get("matricula", "").strip(), f.get("telefone", "").strip()))
+                novo_id = db.execute(
+                    "INSERT INTO usuarios (nome, login, senha_hash, perfil, trocar_senha, matricula, telefone)"
+                    " VALUES (?,?,?,?,1,?,?)", (nome, login_, generate_password_hash(senha), perfil,
+                                                f.get("matricula", "").strip(), f.get("telefone", "").strip())).lastrowid
                 db.commit()
-                flash(f"Usuário {login_} criado. No primeiro acesso ele deverá trocar a senha.", "ok")
-                return redirect(url_for("usuarios"))
+                flash(f"Usuário {login_} criado. Envie agora o acesso para ele.", "ok")
+                if perfil == "admin":
+                    return redirect(url_for("usuarios"))
+                guardar_senha_temp(novo_id, senha)
+                return redirect(url_for("usuario_acesso", uid=novo_id))
             except sqlite3.IntegrityError:
                 flash("Esse login já existe.", "erro")
         return _form_usuario(dict(f), True)
@@ -1790,6 +1797,9 @@ def usuario_editar(uid):
                            (generate_password_hash(f["senha"]), uid))
             db.commit()
             flash("Usuário atualizado." + (" Ele deverá trocar a senha no próximo acesso." if f.get("senha") else ""), "ok")
+            if f.get("senha") and perfil != "admin":
+                guardar_senha_temp(uid, f["senha"])
+                return redirect(url_for("usuario_acesso", uid=uid))
             return redirect(url_for("usuarios"))
         return _form_usuario({**dict(atual), **dict(f), "id": uid, "ativo": ativo}, False)
     return _form_usuario(dict(atual), False)
@@ -1892,6 +1902,151 @@ def perfil_editar(chave):
                 flash("Já existe um perfil com esse nome.", "erro")
     usuarios_pf = db.execute("SELECT id, nome, login, ativo FROM usuarios WHERE perfil = ? ORDER BY nome", (chave,)).fetchall()
     return render_template("perfil_form.html", pf=pf, qtd=qtd, usuarios_pf=usuarios_pf)
+
+
+# --------------------------------------------------------------------------- #
+# Link de acesso pelos celulares (para compartilhar com a equipe)
+# --------------------------------------------------------------------------- #
+_link_cache = {"t": 0, "v": None}
+_senhas_temp = {}   # senha inicial mostrada UMA vez ao administrador; fica só na memória, por 15 minutos
+
+
+def guardar_senha_temp(uid, senha):
+    agora_ = time.time()
+    for k in [k for k, v in _senhas_temp.items() if v[2] < agora_]:
+        _senhas_temp.pop(k, None)
+    token = secrets.token_urlsafe(16)
+    _senhas_temp[token] = (uid, senha, agora_ + 900)
+    session[f"senha_tmp_{uid}"] = token
+
+
+def pegar_senha_temp(uid):
+    item = _senhas_temp.pop(session.pop(f"senha_tmp_{uid}", ""), None)
+    if item and item[0] == uid and item[2] >= time.time():
+        return item[1]
+    return None
+
+
+def _detectar_link_tailscale():
+    """Pergunta ao Tailscale (se instalado e com Funnel ativo) qual é o endereço público https deste computador."""
+    exe = None
+    for c in (os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Tailscale", "tailscale.exe"),
+              shutil.which("tailscale")):
+        if c and os.path.exists(c):
+            exe = c
+            break
+    if not exe:
+        return None
+    try:
+        flags = {"creationflags": 0x08000000} if os.name == "nt" else {}  # sem janela preta no Windows
+        st = json.loads(subprocess.run([exe, "status", "--json"], capture_output=True, timeout=4, **flags).stdout or b"{}")
+        funil = subprocess.run([exe, "funnel", "status"], capture_output=True, timeout=4, **flags).stdout.decode(errors="replace")
+        nome = (st.get("Self") or {}).get("DNSName", "").rstrip(".")
+        if nome and "https://" in funil:
+            return "https://" + nome
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def _link_do_arquivo():
+    caminho = os.path.join(BASE_DIR, "LINKS-DE-ACESSO.txt")
+    try:
+        with open(caminho, encoding="utf-8-sig", errors="replace") as f:
+            for linha in f:
+                if linha.upper().startswith("CELULARES") and "https://" in linha:
+                    return "https://" + linha.split("https://", 1)[1].split()[0]
+    except OSError:
+        pass
+    return None
+
+
+def link_celular():
+    """Endereço que supervisores e vigilantes usam no celular. Ordem: definido pelo administrador,
+    endereço .ts.net pelo qual a página foi aberta, Tailscale Funnel ativo, arquivo LINKS-DE-ACESSO.txt."""
+    manual = (cfg("link_celular") or "").strip()
+    if manual:
+        return manual, "definido manualmente"
+    host = request.host.split(":")[0] if request else ""
+    if host.endswith(".ts.net"):
+        return "https://" + host, "detectado automaticamente"
+    if time.time() - _link_cache["t"] > 300:
+        _link_cache.update(t=time.time(), v=_detectar_link_tailscale() or _link_do_arquivo())
+    return (_link_cache["v"], "detectado automaticamente") if _link_cache["v"] else (None, None)
+
+
+def qr_svg(texto, escala=5):
+    try:
+        import segno
+        return segno.make(texto, error="m").svg_inline(scale=escala, dark="#1a1a1a", light="#ffffff")
+    except Exception:  # noqa: BLE001 - QR é opcional
+        return ""
+
+
+def _numero_whatsapp(tel):
+    d = "".join(c for c in (tel or "") if c.isdigit())
+    if not d:
+        return ""
+    if len(d) in (10, 11):  # DDD + número, sem o 55
+        d = "55" + d
+    return d
+
+
+def mensagem_acesso(link, nome=None, login_=None, senha=None):
+    linhas = [f"*{cfg('empresa') or 'CMSeg'} Frota – acesso pelo celular*", ""]
+    if nome:
+        linhas.append(f"Olá, {nome.split(' ')[0]}!")
+    linhas += [f"1. Abra este link no Chrome (Android) ou Safari (iPhone): {link or '(link ainda não configurado)'}"]
+    if login_:
+        linhas.append(f"2. Entre com o usuário: *{login_}*" + (f" e a senha inicial: *{senha}*" if senha else
+                                                                    " e a senha que o administrador passar para você")
+                      + " (no 1º acesso o sistema pede para você criar a sua senha).")
+    else:
+        linhas.append("2. Entre com o usuário e a senha que o administrador passar para você.")
+    linhas += ["3. Crie o atalho na tela inicial: Android → menu ⋮ → \"Adicionar à tela inicial\"; "
+               "iPhone → Compartilhar → \"Adicionar à Tela de Início\".",
+               "4. Quando o celular perguntar, permita a localização (GPS do check list).",
+               "", "Use o ícone CMSeg Frota para fazer o check list da VTR e registrar abastecimentos."]
+    return "\n".join(linhas)
+
+
+@app.route("/cadastros/acesso-celular", methods=["GET", "POST"])
+@login_required("admin")
+def acesso_celular():
+    db = get_db()
+    if request.method == "POST":
+        novo = request.form.get("link_celular", "").strip().rstrip("/")
+        if novo and not novo.startswith("https://"):
+            flash("O link dos celulares deve começar com https:// (o acesso pela internet precisa ser seguro).", "erro")
+        else:
+            db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES ('link_celular', ?)", (novo,))
+            db.commit()
+            _link_cache["t"] = 0
+            flash("Link salvo." if novo else "Link voltou a ser detectado automaticamente.", "ok")
+        return redirect(url_for("acesso_celular"))
+    link, origem = link_celular()
+    equipe = db.execute("SELECT * FROM usuarios WHERE ativo = 1 AND perfil != 'admin' ORDER BY nome").fetchall()
+    msgs = {u["id"]: mensagem_acesso(link, u["nome"], u["login"]) for u in equipe}
+    return render_template("acesso_celular.html", link=link, origem=origem, manual=cfg("link_celular") or "",
+                           qr=qr_svg(link, 6) if link else "", msg_geral=mensagem_acesso(link), equipe=equipe,
+                           msgs=msgs, wa=_numero_whatsapp)
+
+
+@app.route("/cadastros/acesso-celular/cartaz")
+@login_required("admin")
+def acesso_cartaz():
+    link, _ = link_celular()
+    return render_template("acesso_cartaz.html", link=link, qr=qr_svg(link, 10) if link else "")
+
+
+@app.route("/usuarios/<int:uid>/acesso")
+@login_required("admin")
+def usuario_acesso(uid):
+    u = get_db().execute("SELECT * FROM usuarios WHERE id = ?", (uid,)).fetchone() or abort(404)
+    senha = pegar_senha_temp(uid)  # mostrada uma única vez, logo após criar/redefinir
+    link, _ = link_celular()
+    return render_template("usuario_acesso.html", u=u, link=link, senha=senha, qr=qr_svg(link, 5) if link else "",
+                           msg=mensagem_acesso(link, u["nome"], u["login"], senha), wa=_numero_whatsapp(u["telefone"]))
 
 
 @app.route("/cadastros/tipos-manutencao", methods=["GET", "POST"])

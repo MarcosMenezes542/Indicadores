@@ -58,7 +58,7 @@
     {% endif %}
     {% if user.perfil == 'admin' %}
     <div class="sec-tit">Administração</div>
-    <a href="{{ url_for('cadastros') }}" class="{{ 'ativo' if ep in ('cadastros','usuarios','usuario_novo','usuario_editar','perfis','perfil_editar','tipos_manutencao','fornecedores','listas') }}">{{ ico('usuarios') }}<span>Cadastros</span></a>
+    <a href="{{ url_for('cadastros') }}" class="{{ 'ativo' if ep in ('cadastros','usuarios','usuario_novo','usuario_editar','usuario_acesso','acesso_celular','perfis','perfil_editar','tipos_manutencao','fornecedores','listas') }}">{{ ico('usuarios') }}<span>Cadastros</span></a>
     <a href="{{ url_for('configuracoes') }}" class="{{ 'ativo' if ep=='configuracoes' }}">{{ ico('config') }}<span>Configurações</span></a>
     {% endif %}
   </nav>

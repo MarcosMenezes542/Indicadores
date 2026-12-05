@@ -1,0 +1,10 @@
+<script>
+const Copiar = {
+  async texto(t, botao) {
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }
+    if (botao) { const o = botao.textContent; botao.textContent = '✔ Copiado'; setTimeout(() => botao.textContent = o, 1600); }
+  },
+  de(id, botao) { this.texto(document.getElementById(id).value, botao); },
+};
+</script>

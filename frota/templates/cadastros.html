@@ -6,6 +6,9 @@
   <a class="cad-item" href="{{ url_for('usuarios') }}"><div class="cad-ico">👤</div><div><b>Usuários</b>
     <div class="mut">{{ n.usuarios }} ativo(s){% for k, nome in PERFIS.items() if por_perfil.get(k) %}{{ ' · ' if loop.first else ', ' }}{{ por_perfil[k] }} {{ nome|lower }}{% endfor %}</div>
     <div class="cad-desc">Cadastre quem acessa o sistema, defina o perfil, redefina senhas e desative quem saiu da empresa.</div></div></a>
+  <a class="cad-item" href="{{ url_for('acesso_celular') }}"><div class="cad-ico">📱</div><div><b>Acesso pelo celular</b>
+    <div class="mut">{{ 'Link pronto para compartilhar' if link else 'Link ainda não configurado' }}</div>
+    <div class="cad-desc">Link, QR Code e mensagem pronta para enviar a supervisores e vigilantes pelo WhatsApp.</div></div></a>
   <a class="cad-item" href="{{ url_for('perfis') }}"><div class="cad-ico">🔐</div><div><b>Perfis de acesso</b>
     <div class="mut">{{ n.perfis }} perfil(is): {{ PERFIS.values()|join(', ') }}</div>
     <div class="cad-desc">Crie perfis (ex.: Gestor de frota, Financeiro) e marque o que cada um pode acessar.</div></div></a>

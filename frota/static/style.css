@@ -190,3 +190,10 @@ tr.inativo td{opacity:.55}
 .barra-salvar{position:sticky;bottom:0;background:var(--bg);padding:12px 0;display:flex;gap:14px;align-items:center;flex-wrap:wrap;z-index:2}
 .lista-simples{margin:0;padding-left:18px}.lista-simples li{margin:4px 0}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
+/* ===== Acesso pelo celular ===== */
+.acesso-topo{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.acesso-qr{background:#fff;border:1px solid var(--brd);border-radius:12px;padding:8px;line-height:0}
+.acesso-qr svg{display:block;max-width:220px;height:auto}
+.acesso-link{font-size:22px;font-weight:700;word-break:break-all;margin:4px 0 12px}
+.acesso-botoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+textarea[readonly]{background:#f8fafc}

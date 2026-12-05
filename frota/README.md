@@ -81,6 +81,18 @@ O sistema roda no servidor da empresa, então os links dependem da instalação.
 
 O endereço HTTPS é criado ao configurar o túnel — veja [ACESSO_REMOTO.md](ACESSO_REMOTO.md).
 
+### Link pronto para a equipe (Cadastros → 📱 Acesso pelo celular)
+
+Depois do túnel configurado, o sistema **detecta o link sozinho** e a página mostra:
+
+- **QR Code** para apontar a câmera do celular, **Copiar link** e **mensagem pronta para o WhatsApp** (grupo da equipe);
+- botões de **WhatsApp por usuário** (usa o telefone do cadastro);
+- **cartaz para imprimir** com logo, QR Code e passo a passo (para a portaria/base).
+
+Ao **criar um usuário** ou **trocar a senha** dele, aparece a mensagem pronta com link, usuário e senha inicial
+para enviar pelo WhatsApp. A senha aparece **só nesse momento** (não fica guardada). Se usar outro endereço
+(ex.: domínio próprio), informe-o em *Avançado* na mesma página.
+
 **Restrição por aparelho:** supervisores e vigilantes só conseguem entrar pelo **celular**; computador e tablet
 são bloqueados para eles e liberados apenas para administradores (pode ser desligado em Configurações).
 A identificação é feita pelo navegador do aparelho: impede o uso no dia a dia, mas não é uma barreira
