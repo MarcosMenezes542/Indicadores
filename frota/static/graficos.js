@@ -127,7 +127,7 @@ const Graficos = (() => {
     const linhas = o.linhas;   // [{nome, valores:[...]}]
     if (!linhas.length) return vazio(cont, o.vazio);
     const fmt = o.formato || brl, fmtCurto = o.formatoCurto || o.formato || compacto;
-    const alt = 34, m = {t: 4, r: 96, b: 4, l: Math.min(150, Math.max(70, ...linhas.map(l => l.nome.length * 7.2 + 12)))};
+    const alt = 34, m = {t: 4, r: 96, b: 4, l: Math.min(160, Math.max(84, ...linhas.map(l => l.nome.length * 8.6 + 14)))};
     const H = m.t + m.b + alt * linhas.length;
     const {svg, w} = svgBase(cont, H);
     const pw = w - m.l - m.r;

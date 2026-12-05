@@ -27,7 +27,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "1.8.0"
+VERSAO = "1.8.1"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -1601,16 +1601,16 @@ def dados_gestao(de, ate, veiculo_id=None, supervisor_id=None, combustivel=None,
         "mensal": [[r2(x) for x in col] for col in por_mes],
         "litros_mes": [r2(x) for x in litros_mes],
         "preco_mes": [round(por_mes[i][0] / litros_mes[i], 3) if litros_mes[i] else None for i in range(len(meses))],
-        "veiculos": [{"nome": l["nome"], "valores": [r2(l["comb"]), r2(l["prev"]), r2(l["corr"])]}
+        "veiculos": [{"nome": l["placa"], "valores": [r2(l["comb"]), r2(l["prev"]), r2(l["corr"])]}
                      for l in linhas_veic if l["total"]],
-        "litros": sorted(({"nome": l["nome"], "valor": r2(l["litros"])} for l in linhas_veic if l["litros"]),
+        "litros": sorted(({"nome": l["placa"], "valor": r2(l["litros"])} for l in linhas_veic if l["litros"]),
                          key=lambda x: -x["valor"]),
-        "km": sorted(({"nome": l["nome"], "valor": l["km"]} for l in linhas_veic if l["km"]), key=lambda x: -x["valor"]),
+        "km": sorted(({"nome": l["placa"], "valor": l["km"]} for l in linhas_veic if l["km"]), key=lambda x: -x["valor"]),
         "supervisores": [{"nome": l["nome"], "valores": [r2(l["comb"]), r2(l["prev"]), r2(l["corr"])]}
                          for l in linhas_sup],
-        "custo_km": sorted(({"nome": l["nome"], "valor": r2(l["custo_km"])} for l in linhas_veic if l["custo_km"]),
+        "custo_km": sorted(({"nome": l["placa"], "valor": r2(l["custo_km"])} for l in linhas_veic if l["custo_km"]),
                            key=lambda x: -x["valor"]),
-        "consumo": sorted(({"nome": l["nome"], "valor": r2(l["consumo"])} for l in linhas_veic if l["consumo"]),
+        "consumo": sorted(({"nome": l["placa"], "valor": r2(l["consumo"])} for l in linhas_veic if l["consumo"]),
                           key=lambda x: x["valor"]),
         "combustiveis": sorted(({"nome": k, "valor": r2(v[0]), "litros": r2(v[1])} for k, v in por_comb.items()),
                                key=lambda x: -x["valor"]),
@@ -1681,7 +1681,7 @@ def dados_painel(mes=None, vid=None, tipo=None):
     ate = min(ate, hoje()) if ate > hoje() and de <= hoje() else ate
     idx = {m: i for i, m in enumerate(meses)}
     veics = [v for v in db.execute("SELECT * FROM veiculos ORDER BY prefixo") if not vid or v["id"] == vid]
-    nome_v = {v["id"]: v["prefixo"] for v in veics}
+    nome_v = {v["id"]: v["placa"] for v in veics}   # gráficos identificam o veículo pela placa
     ids = set(nome_v)
     servico = tipo[2:] if tipo and tipo.startswith("s:") else None
     cat = tipo if tipo in ("Preventiva", "Corretiva") else None
