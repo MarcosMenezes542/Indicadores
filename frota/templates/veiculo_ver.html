@@ -2,9 +2,9 @@
 {% block titulo %}{{ v.prefixo }}{% endblock %}
 {% block conteudo %}
 <div class="acoes"><h1 style="margin:0;flex:1">{{ v.prefixo }} · {{ v.placa }}</h1>
-{% if user.perfil=='admin' %}<a class="btn sec" href="{{ url_for('veiculo_editar', vid=v.id) }}">Editar</a><a class="btn sec" href="{{ url_for('veiculo_planos', vid=v.id) }}">Planos preventivos</a>{% endif %}
+{% if pode('veiculos_editar') %}<a class="btn sec" href="{{ url_for('veiculo_editar', vid=v.id) }}">Editar</a><a class="btn sec" href="{{ url_for('veiculo_planos', vid=v.id) }}">Planos preventivos</a>{% endif %}
 {% if pode('abastecer') %}<a class="btn sec" href="{{ url_for('abastecimento_novo', veiculo=v.id) }}">+ Abastecimento</a>{% endif %}
-<a class="btn" href="{{ url_for('manutencao_nova', veiculo=v.id) }}">+ Manutenção</a></div>
+{% if pode('manutencoes') %}<a class="btn" href="{{ url_for('manutencao_nova', veiculo=v.id) }}">+ Manutenção</a>{% endif %}</div>
 <div class="card campos">
   <div><label>Modelo</label>{{ v.marca or '' }} {{ v.modelo or '' }} {{ v.ano or '' }} {{ v.cor or '' }}</div>
   <div><label>KM atual</label><span style="font-size:22px;font-weight:700">{{ v.km_atual|km }}</span></div>

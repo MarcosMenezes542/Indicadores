@@ -13,7 +13,7 @@
   <div class="campo"><label>KM atual</label><input name="km_atual" inputmode="numeric" value="{{ v.km_atual or 0 }}"></div>
   <div class="campo"><label>Status</label><select name="status">{% for s in STATUS_VEICULO %}<option {{ 'selected' if v.status==s }}>{{ s }}</option>{% endfor %}</select></div>
   <div class="campo"><label>Supervisor responsável</label><select name="supervisor_id"><option value="">— nenhum —</option>
-    {% for s in supervisores %}<option value="{{ s.id }}" {{ 'selected' if v.supervisor_id|string == s.id|string }}>{{ s.nome }}{{ ' (administrador)' if s.perfil=='admin' }}</option>{% endfor %}</select>
+    {% for s in supervisores %}<option value="{{ s.id }}" {{ 'selected' if v.supervisor_id|string == s.id|string }}>{{ s.nome }}{{ ' (' ~ PERFIS.get(s.perfil, s.perfil)|lower ~ ')' if s.perfil != 'supervisor' }}</option>{% endfor %}</select>
     <div class="mut">Os gastos com combustível e manutenção do veículo entram na conta deste supervisor.</div></div>
 </div>
 <div class="campo"><label>Observações</label><textarea name="observacoes">{{ v.observacoes or '' }}</textarea></div>

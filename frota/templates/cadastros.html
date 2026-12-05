@@ -4,11 +4,11 @@
 {% include '_abas_cadastro.html' %}
 <div class="cad-grade">
   <a class="cad-item" href="{{ url_for('usuarios') }}"><div class="cad-ico">👤</div><div><b>Usuários</b>
-    <div class="mut">{{ n.usuarios }} ativo(s) · {{ por_perfil.get('admin',0) }} admin, {{ por_perfil.get('supervisor',0) }} supervisor(es), {{ por_perfil.get('vigilante',0) }} vigilante(s)</div>
+    <div class="mut">{{ n.usuarios }} ativo(s){% for k, nome in PERFIS.items() if por_perfil.get(k) %}{{ ' · ' if loop.first else ', ' }}{{ por_perfil[k] }} {{ nome|lower }}{% endfor %}</div>
     <div class="cad-desc">Cadastre quem acessa o sistema, defina o perfil, redefina senhas e desative quem saiu da empresa.</div></div></a>
   <a class="cad-item" href="{{ url_for('perfis') }}"><div class="cad-ico">🔐</div><div><b>Perfis de acesso</b>
-    <div class="mut">Administrador, Supervisor e Vigilante</div>
-    <div class="cad-desc">Escolha o que supervisores e vigilantes podem fazer: abastecimentos, acesso pelo computador, ver valores.</div></div></a>
+    <div class="mut">{{ n.perfis }} perfil(is): {{ PERFIS.values()|join(', ') }}</div>
+    <div class="cad-desc">Crie perfis (ex.: Gestor de frota, Financeiro) e marque o que cada um pode acessar.</div></div></a>
   <a class="cad-item" href="{{ url_for('veiculos') }}"><div class="cad-ico">🚓</div><div><b>Veículos</b>
     <div class="mut">{{ n.veiculos }} em uso</div>
     <div class="cad-desc">Viaturas, placas, KM, supervisor responsável e planos de manutenção preventiva.</div></div></a>

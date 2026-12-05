@@ -2,7 +2,7 @@
 {% block conteudo %}
 <div class="acoes"><h1 style="margin:0;flex:1">Check lists</h1><a class="btn" href="{{ url_for('checklist_novo') }}">+ Novo</a></div>
 <form class="filtros card">
-  {% if user.perfil != 'vigilante' %}<div><label>Veículo</label><select name="veiculo"><option value="">Todos</option>
+  {% if pode('ver_equipe') %}<div><label>Veículo</label><select name="veiculo"><option value="">Todos</option>
     {% for v in veiculos %}<option value="{{ v.id }}" {{ 'selected' if a.get('veiculo')==v.id|string }}>{{ v.prefixo }} · {{ v.placa }}</option>{% endfor %}</select></div>{% endif %}
   <div><label>De</label><input type="date" name="de" value="{{ a.get('de','') }}"></div>
   <div><label>Até</label><input type="date" name="ate" value="{{ a.get('ate','') }}"></div>

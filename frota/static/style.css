@@ -180,3 +180,13 @@ tr.inativo td{opacity:.55}
 .chave span::before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}
 .chave input:checked+span{background:var(--ok)}.chave input:checked+span::before{transform:translateX(20px)}
 .chave input:focus-visible+span{outline:2px solid var(--marca);outline-offset:2px}
+.matriz-wrap{overflow-x:auto}
+.matriz th.c{min-width:120px;vertical-align:bottom;text-transform:none;letter-spacing:0}
+.matriz .pf-nome{font-size:13.5px;color:var(--txt);font-weight:700}.matriz .pf-qtd{font-size:11.5px;font-weight:400}
+.matriz .pf-editar{display:inline-block;margin-top:4px;font-size:12px;font-weight:500}
+.matriz th.destaque{background:#fff4e6}
+.matriz .fixa{position:sticky;left:0;background:#fff;z-index:1;min-width:260px}
+.matriz thead .fixa,.matriz tr.grupo .fixa{background:#f8fafc}
+.barra-salvar{position:sticky;bottom:0;background:var(--bg);padding:12px 0;display:flex;gap:14px;align-items:center;flex-wrap:wrap;z-index:2}
+.lista-simples{margin:0;padding-left:18px}.lista-simples li{margin:4px 0}
+.btn[disabled]{opacity:.5;cursor:not-allowed}

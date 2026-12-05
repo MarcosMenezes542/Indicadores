@@ -2,16 +2,16 @@
 {% block titulo %}Painel{% endblock %}
 {% block conteudo %}
 <div class="acoes"><h1 style="margin:0;flex:1">Painel da frota</h1>
-  <button class="btn sec" onclick="Alertas.verificar(true)">⚠️ Ver alertas</button>
+  {% if pode('alertas') %}<button class="btn sec" onclick="Alertas.verificar(true)">⚠️ Ver alertas</button>{% endif %}
   {% if pode('abastecer') %}<a class="btn sec" href="{{ url_for('abastecimento_novo') }}">⛽ Abastecimento</a>{% endif %}
-  <a class="btn" href="{{ url_for('checklist_novo') }}">+ Novo check list</a></div>
+  {% if pode('checklist') %}<a class="btn" href="{{ url_for('checklist_novo') }}">+ Novo check list</a>{% endif %}</div>
 <div class="grid" style="margin-bottom:16px">
-  <a class="kpi er" href="{{ url_for('manutencoes') }}"><div class="n">{{ alertas.qtd_vencidas }}</div><div class="l">Preventivas vencidas</div></a>
-  <a class="kpi av" href="{{ url_for('manutencoes') }}"><div class="n">{{ alertas.qtd_proximas }}</div><div class="l">Preventivas próximas</div></a>
-  <a class="kpi er" href="{{ url_for('manutencoes', tipo='Corretiva') }}"><div class="n">{{ alertas.qtd_corretivas }}</div><div class="l">Corretivas pendentes</div></a>
-  <a class="kpi in" href="{{ url_for('veiculos') }}"><div class="n">{{ totais.veiculos }}</div><div class="l">Veículos ativos ({{ totais.em_manut }} em manutenção)</div></a>
+  <a class="kpi er" href="{{ url_for('manutencoes') if pode('manutencoes') else '#' }}"><div class="n">{{ alertas.qtd_vencidas }}</div><div class="l">Preventivas vencidas</div></a>
+  <a class="kpi av" href="{{ url_for('manutencoes') if pode('manutencoes') else '#' }}"><div class="n">{{ alertas.qtd_proximas }}</div><div class="l">Preventivas próximas</div></a>
+  <a class="kpi er" href="{{ url_for('manutencoes', tipo='Corretiva') if pode('manutencoes') else '#' }}"><div class="n">{{ alertas.qtd_corretivas }}</div><div class="l">Corretivas pendentes</div></a>
+  <a class="kpi in" href="{{ url_for('veiculos') if pode('veiculos') else '#' }}"><div class="n">{{ totais.veiculos }}</div><div class="l">Veículos ativos ({{ totais.em_manut }} em manutenção)</div></a>
   <a class="kpi ok" href="{{ url_for('checklists') }}"><div class="n">{{ totais.check_hoje }}</div><div class="l">Check lists hoje</div></a>
-  <a class="kpi in" href="{{ url_for('relatorios') }}"><div class="n">{{ totais.km_mes|km }}</div><div class="l">KM rodado no mês</div></a>
+  <a class="kpi in" href="{{ url_for('relatorios') if pode('relatorios') else '#' }}"><div class="n">{{ totais.km_mes|km }}</div><div class="l">KM rodado no mês</div></a>
   {% if ver_valores %}<a class="kpi av" href="{{ url_for('gestao', p='mes') }}"><div class="n">{{ (totais.custo_mes + totais.comb_mes)|moeda }}</div><div class="l">Gasto no mês · {{ totais.comb_mes|moeda }} combustível</div></a>{% endif %}
 </div>
 
@@ -23,12 +23,12 @@
 <tr><td><b>{{ c.prefixo }}</b><br><span class="mut">{{ c.placa }}</span></td><td>Corretiva</td>
 <td>{{ c.descricao|replace('\n',' ') }}</td><td><span class="tag er">{{ c.status }}</span></td>
 <td class="esconde-cel mut">desde {{ c.data_abertura|dt }}</td>
-<td><a class="btn peq" href="{{ url_for('manutencao_editar', mid=c.id) }}">Abrir</a></td></tr>
+<td>{% if pode('manutencoes') %}<a class="btn peq" href="{{ url_for('manutencao_editar', mid=c.id) }}">Abrir</a>{% endif %}</td></tr>
 {% endfor %}
 {% for a in alertas.preventivas %}
 <tr><td><b>{{ a.prefixo }}</b><br><span class="mut">{{ a.placa }}</span></td><td>Preventiva</td><td>{{ a.servico }}</td>
 <td>{{ sit(a.situacao) }}</td><td class="esconde-cel mut">{{ falta(a) }}<br>KM atual {{ a.km_atual|km }}{% if a.prox_km %} · previsto {{ a.prox_km|km }}{% endif %}</td>
-<td><a class="btn peq" href="{{ url_for('manutencao_nova', veiculo=a.veiculo_id, plano=a.plano_id, tipo='Preventiva') }}">Registrar</a></td></tr>
+<td>{% if pode('manutencoes') %}<a class="btn peq" href="{{ url_for('manutencao_nova', veiculo=a.veiculo_id, plano=a.plano_id, tipo='Preventiva') }}">Registrar</a>{% endif %}</td></tr>
 {% endfor %}
 </table></div>
 {% else %}<div class="card">✅ Nenhuma manutenção vencida ou próxima. Frota em dia!</div>{% endif %}

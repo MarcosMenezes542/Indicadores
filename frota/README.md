@@ -25,10 +25,27 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 | **Uso em rua (4G)** | Rascunho do check list salvo no celular (não perde nada se o sinal cair), aviso de sem internet e fotos reduzidas automaticamente. |
 | **Backup** | Automático 1x por dia em `dados/backups` (mantém 60) e botão de backup manual. |
 
-### Perfis
-- **Vigilante**: faz check list e registra abastecimentos; vê apenas os próprios registros.
-- **Supervisor**: tudo do vigilante + veículos, manutenções, alertas e relatório de KM (sem valores em R$, a não ser que o administrador libere em Cadastros → Perfis de acesso).
-- **Administrador**: tudo + painel de gestão com gráficos e valores, abastecimentos, cadastro de veículos, planos preventivos, usuários e configurações.
+### Perfis de acesso
+O sistema vem com três perfis: **Administrador** (acesso total, inclusive Cadastros e Configurações), **Supervisor** e **Vigilante**.
+Em **Cadastros → Perfis de acesso** o administrador pode **criar novos perfis** (ex.: Gestor de frota, Financeiro, Motorista),
+copiando as permissões de um perfil existente, e ligar/desligar para cada perfil:
+
+| Permissão | Padrão Supervisor | Padrão Vigilante |
+|---|---|---|
+| Fazer check list da VTR | ✅ | ✅ |
+| Registrar abastecimentos | ✅ | ✅ |
+| Acessar pelo computador ou tablet | — | — |
+| Ver registros de toda a equipe | ✅ | — |
+| Receber alertas de manutenção | ✅ | — |
+| Relatório de KM rodado | ✅ | — |
+| Ver valores (R$), gráficos e painel de gestão | — | — |
+| Pode ser responsável por veículos | ✅ | — |
+| Consultar veículos | ✅ | — |
+| Cadastrar e editar veículos | — | — |
+| Abrir e atualizar manutenções | ✅ | — |
+
+Cadastros, Configurações e backup são sempre exclusivos do Administrador. Perfis criados podem ser renomeados e excluídos
+(desde que não tenham usuários); os três perfis padrão não podem ser excluídos.
 
 ## Onde ficam os dados
 

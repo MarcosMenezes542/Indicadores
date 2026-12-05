@@ -14,7 +14,7 @@
 <tr><th>Nome</th><th>Login</th><th>Perfil</th><th class="esconde-cel">Matrícula</th><th class="esconde-cel">Telefone</th><th class="esconde-cel">Veículos sob responsabilidade</th><th>Situação</th></tr>
 {% for u in lista %}<tr onclick="location='{{ url_for('usuario_editar', uid=u.id) }}'" style="cursor:pointer">
 <td><b>{{ u.nome }}</b>{% if u.trocar_senha %} <span class="tag av" title="Ainda não trocou a senha inicial">senha provisória</span>{% endif %}</td>
-<td>{{ u.login }}</td><td><span class="tag {{ {'admin':'er','supervisor':'in','vigilante':'ne'}[u.perfil] }}">{{ PERFIS[u.perfil] }}</span></td>
+<td>{{ u.login }}</td><td><span class="tag {{ {'admin':'er','supervisor':'in','vigilante':'ne'}.get(u.perfil, 'ok') }}">{{ PERFIS.get(u.perfil, u.perfil) }}</span></td>
 <td class="esconde-cel">{{ u.matricula or '' }}</td><td class="esconde-cel">{{ u.telefone or '' }}</td>
 <td class="esconde-cel">{{ veic_sup.get(u.id, '') }}</td>
 <td>{% if u.ativo %}<span class="tag ok">Ativo</span>{% else %}<span class="tag ne">Inativo</span>{% endif %}</td></tr>

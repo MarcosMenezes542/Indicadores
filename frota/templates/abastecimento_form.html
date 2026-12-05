@@ -12,7 +12,7 @@
   <div class="campo"><label>Litros *</label><input name="litros" id="litros" inputmode="decimal" required value="{{ ('%.2f'|format(ab.litros|float)).replace('.', ',') if ab.litros else '' }}" placeholder="Ex.: 42,5"></div>
   <div class="campo"><label>Valor total pago (R$) *</label><input name="valor_total" id="valor" inputmode="decimal" required value="{{ ('%.2f'|format(ab.valor_total|float)).replace('.', ',') if ab.valor_total else '' }}" placeholder="Ex.: 250,00"></div>
   <div class="campo"><label>Posto</label><input name="posto" list="lista-postos" value="{{ ab.posto or '' }}" placeholder="Nome / local do posto"><datalist id="lista-postos">{% for p in postos %}<option value="{{ p }}">{% endfor %}</datalist></div>
-  {% if ver_valores and user.perfil in ('admin','supervisor') %}
+  {% if ver_valores and pode('ver_equipe') %}
   <div class="campo"><label>Supervisor responsável</label><select name="supervisor_id" id="supervisor"><option value="">— o do veículo —</option>
     {% for s in supervisores %}<option value="{{ s.id }}" {{ 'selected' if ab.supervisor_id|string == s.id|string }}>{{ s.nome }}</option>{% endfor %}</select></div>
   {% endif %}
@@ -22,7 +22,7 @@
 <label><input type="checkbox" name="tanque_cheio" value="1" {{ 'checked' if ab.tanque_cheio }}> Completou o tanque</label>
 <div class="campo" style="margin-top:10px"><label>Observações</label><textarea name="observacoes">{{ ab.observacoes or '' }}</textarea></div>
 <button class="btn">Salvar</button>
-<a class="btn sec" href="{{ url_for('abastecimentos') if ver_valores and user.perfil in ('admin','supervisor') else url_for('inicio') }}">Voltar</a>
+<a class="btn sec" href="{{ url_for('abastecimentos') if ver_valores else url_for('inicio') }}">Voltar</a>
 </form>
 {% if ab.id %}
 <form method="post" onsubmit="return confirm('Excluir este abastecimento?')">

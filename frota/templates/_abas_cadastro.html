@@ -2,7 +2,7 @@
 <nav class="abas">
   <a href="{{ url_for('cadastros') }}" class="{{ 'ativo' if ep=='cadastros' }}">Visão geral</a>
   <a href="{{ url_for('usuarios') }}" class="{{ 'ativo' if ep.startswith('usuario') }}">Usuários</a>
-  <a href="{{ url_for('perfis') }}" class="{{ 'ativo' if ep=='perfis' }}">Perfis de acesso</a>
+  <a href="{{ url_for('perfis') }}" class="{{ 'ativo' if ep in ('perfis','perfil_editar') }}">Perfis de acesso</a>
   <a href="{{ url_for('veiculos') }}" class="{{ 'ativo' if ep.startswith('veiculo') }}">Veículos</a>
   <a href="{{ url_for('tipos_manutencao') }}" class="{{ 'ativo' if ep=='tipos_manutencao' }}">Tipos de manutenção</a>
   <a href="{{ url_for('fornecedores') }}" class="{{ 'ativo' if ep=='fornecedores' }}">Oficinas e postos</a>

@@ -24,7 +24,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "1.3.0"
+VERSAO = "1.4.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -123,7 +123,6 @@ def limpar_falhas(login_):
         for k in _chaves_login(login_):
             _tentativas.pop(k, None)
 
-PERFIS = {"admin": "Administrador", "supervisor": "Supervisor", "vigilante": "Vigilante"}
 STATUS_VEICULO = ["Ativo", "Em manutenção", "Inativo"]
 STATUS_MANUT = ["Aberta", "Em andamento", "Concluída", "Cancelada"]
 COMBUSTIVEL = ["Reserva", "1/4", "1/2", "3/4", "Cheio"]
@@ -132,15 +131,38 @@ TIPOS_CORRETIVA_PADRAO = ["Troca de pneu", "Reparo de freios", "Suspensão", "Si
                           "Funilaria e pintura", "Vidros", "Ar-condicionado", "Giroflex / sirene", "Guincho / socorro"]
 TIPOS_FORNECEDOR = ["Oficina", "Posto de combustível", "Autopeças", "Borracharia", "Concessionária", "Outro"]
 
-# Perfis de acesso: o administrador sempre pode tudo; para os demais perfis estas permissões são configuráveis
+# Perfis de acesso. O perfil "admin" (Administrador) sempre pode tudo. Os demais perfis — inclusive os criados pelo
+# administrador em Cadastros → Perfis de acesso — têm exatamente as permissões marcadas abaixo.
 PERMISSOES = [
-    ("abastecer", "Registrar abastecimentos", "Lançar abastecimentos (litros, valor, KM) pelo celular."),
-    ("computador", "Acessar pelo computador ou tablet", "Se desmarcado, o perfil só entra pelo celular."),
+    # (chave, nome, descrição, grupo)
+    ("checklist", "Fazer check list da VTR", "Check list de saída/retorno com fotos e GPS.", "Operação"),
+    ("abastecer", "Registrar abastecimentos", "Lançar abastecimentos (litros, valor, KM).", "Operação"),
+    ("computador", "Acessar pelo computador ou tablet", "Se desmarcado, o perfil só entra pelo celular.", "Operação"),
+    ("ver_equipe", "Ver registros de toda a equipe",
+     "Painel da frota e check lists de todos. Sem isso, a pessoa vê apenas os próprios registros.", "Gestão"),
+    ("alertas", "Receber alertas de manutenção", "Pop-up de preventivas vencidas/próximas e corretivas pendentes.",
+     "Gestão"),
+    ("relatorios", "Relatório de KM rodado", "Relatório por período e exportação para Excel.", "Gestão"),
     ("valores", "Ver valores (R$), gráficos e painel de gestão",
-     "Custos de manutenção, abastecimentos, painel de gestão e exportações com valores."),
+     "Custos de manutenção, lista de abastecimentos, painel de gestão e exportações com valores.", "Gestão"),
+    ("responsavel", "Pode ser responsável por veículos",
+     "Aparece como opção de supervisor responsável e nos gastos por responsável.", "Gestão"),
+    ("veiculos", "Consultar veículos", "Lista de veículos, situação e planos preventivos.", "Frota"),
+    ("veiculos_editar", "Cadastrar e editar veículos", "Inclui os planos de manutenção preventiva.", "Frota"),
+    ("manutencoes", "Abrir e atualizar manutenções", "Preventivas e corretivas.", "Frota"),
 ]
-PERMISSOES_PADRAO = {"supervisor": {"abastecer": "1", "computador": "0", "valores": "0"},
-                     "vigilante": {"abastecer": "1", "computador": "0", "valores": "0"}}
+PERMISSOES_CHAVES = [p[0] for p in PERMISSOES]
+PERFIS_SISTEMA = {
+    "admin": ("Administrador", "Acesso completo, inclusive cadastros, configurações e backup."),
+    "supervisor": ("Supervisor", "Acompanha a equipe, os veículos e as manutenções."),
+    "vigilante": ("Vigilante", "Faz check lists e abastecimentos pelo celular."),
+}
+PERMISSOES_PADRAO = {
+    "supervisor": {"checklist": "1", "abastecer": "1", "computador": "0", "ver_equipe": "1", "alertas": "1",
+                   "veiculos": "1", "veiculos_editar": "0", "manutencoes": "1", "relatorios": "1", "valores": "0",
+                   "responsavel": "1"},
+    "vigilante": {"checklist": "1", "abastecer": "1", "computador": "0"},
+}
 STATUS_GPS = {
     "ok": "Localização registrada", "negado": "Usuário não permitiu a localização",
     "indisponivel": "GPS indisponível", "sem_https": "Acesso sem HTTPS (rede local)", "tempo": "GPS não respondeu a tempo",
@@ -192,7 +214,8 @@ CONFIG_PADRAO = {
     "somente_celular": "1",
     "mapa_externo": "0",  # 0 = nenhuma coordenada é enviada a serviços de mapa externos
     "tipos_combustivel": TIPOS_COMBUSTIVEL_PADRAO,
-    **{f"perm_{pf}_{k}": v for pf, d in PERMISSOES_PADRAO.items() for k, v in d.items()},
+    **{f"perm_{pf}_{k}": d[k] for pf, d in PERMISSOES_PADRAO.items() for k in ("abastecer", "computador", "valores")
+       if k in d},
 }
 
 SCHEMA = """
@@ -298,6 +321,18 @@ CREATE TABLE IF NOT EXISTS tipos_manutencao (
     padrao_novos INTEGER NOT NULL DEFAULT 1,
     ativo INTEGER NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS perfis (
+    chave TEXT PRIMARY KEY,
+    nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    descricao TEXT,
+    sistema INTEGER NOT NULL DEFAULT 0,
+    criado_em TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE TABLE IF NOT EXISTS perfil_permissoes (
+    perfil TEXT NOT NULL REFERENCES perfis(chave) ON DELETE CASCADE,
+    permissao TEXT NOT NULL,
+    PRIMARY KEY (perfil, permissao)
+);
 CREATE TABLE IF NOT EXISTS fornecedores (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nome TEXT NOT NULL,
@@ -366,6 +401,14 @@ def init_db():
     for k, v in CONFIG_PADRAO.items():
         db.execute("INSERT OR IGNORE INTO config (chave, valor) VALUES (?, ?)", (k, v))
     db.execute("UPDATE config SET valor = 'CMSeg' WHERE chave = 'empresa' AND valor = 'Minha Empresa'")
+    # Versão 1.4: perfis cadastráveis. Cria os perfis do sistema mantendo as permissões já configuradas.
+    if not db.execute("SELECT 1 FROM perfis LIMIT 1").fetchone():
+        conf = {r[0]: r[1] for r in db.execute("SELECT chave, valor FROM config WHERE chave LIKE 'perm_%'")}
+        for chave, (nome, desc) in PERFIS_SISTEMA.items():
+            db.execute("INSERT INTO perfis (chave, nome, descricao, sistema) VALUES (?,?,?,1)", (chave, nome, desc))
+            for perm, padrao in PERMISSOES_PADRAO.get(chave, {}).items():
+                if conf.get(f"perm_{chave}_{perm}", padrao) == "1":
+                    db.execute("INSERT INTO perfil_permissoes (perfil, permissao) VALUES (?,?)", (chave, perm))
     if not db.execute("SELECT 1 FROM usuarios LIMIT 1").fetchone():
         db.execute(
             "INSERT INTO usuarios (nome, login, senha_hash, perfil, trocar_senha) VALUES (?,?,?,?,1)",
@@ -384,14 +427,36 @@ def tipos_combustivel():
     return [t.strip() for t in (cfg("tipos_combustivel") or TIPOS_COMBUSTIVEL_PADRAO).splitlines() if t.strip()]
 
 
+def perfis_dict():
+    """{chave: nome} de todos os perfis, na ordem: sistema primeiro, depois os criados pelo administrador."""
+    if "_perfis" not in g:
+        g._perfis = {r["chave"]: r["nome"] for r in get_db().execute(
+            "SELECT chave, nome FROM perfis ORDER BY sistema DESC, chave = 'vigilante', chave = 'supervisor', nome")}
+    return g._perfis
+
+
+def permissoes_do_perfil(perfil):
+    if "_perms" not in g:
+        g._perms = {}
+        for r in get_db().execute("SELECT perfil, permissao FROM perfil_permissoes"):
+            g._perms.setdefault(r[0], set()).add(r[1])
+    return g._perms.get(perfil, set())
+
+
 def pode(perm, user=None):
-    """Permissão configurável do perfil (Cadastros → Perfis de acesso). Administrador sempre pode."""
+    """Permissão do perfil do usuário (Cadastros → Perfis de acesso). Administrador sempre pode tudo."""
     u = user if user is not None else g.get("user")
     if not u:
         return False
     if u["perfil"] == "admin":
         return True
-    return cfg(f"perm_{u['perfil']}_{perm}") == "1"
+    return perm in permissoes_do_perfil(u["perfil"])
+
+
+def perfis_com(perm):
+    """Chaves dos perfis que têm a permissão (o administrador sempre incluso)."""
+    return ["admin"] + [r[0] for r in get_db().execute(
+        "SELECT perfil FROM perfil_permissoes WHERE permissao = ? AND perfil != 'admin'", (perm,))]
 
 
 def requer(perm):
@@ -454,14 +519,16 @@ def link_mapa(lat, lng):
 
 def lista_supervisores(db, incluir_id=None):
     """Usuários que podem ser responsáveis por veículos (supervisores e administradores ativos)."""
-    return db.execute("SELECT id, nome, perfil FROM usuarios WHERE (perfil IN ('supervisor','admin') AND ativo = 1)"
-                      " OR id = ? ORDER BY perfil = 'admin', nome", (incluir_id or 0,)).fetchall()
+    ps = perfis_com("responsavel")
+    return db.execute(f"SELECT id, nome, perfil FROM usuarios WHERE (perfil IN ({','.join('?' * len(ps))}) AND ativo = 1)"
+                      " OR id = ? ORDER BY perfil = 'admin', nome", (*ps, incluir_id or 0)).fetchall()
 
 
 def supervisor_valido(db, sid):
     sid = to_int(sid)
-    if sid and db.execute("SELECT 1 FROM usuarios WHERE id = ? AND perfil IN ('supervisor','admin')",
-                          (sid,)).fetchone():
+    ps = perfis_com("responsavel")
+    if sid and db.execute(f"SELECT 1 FROM usuarios WHERE id = ? AND perfil IN ({','.join('?' * len(ps))})",
+                          (sid, *ps)).fetchone():
         return sid
     return None
 
@@ -552,7 +619,7 @@ def calcular_alertas(veiculo_id=None):
 # --------------------------------------------------------------------------- #
 # Restrição de dispositivo: computador/tablet só para administradores
 # --------------------------------------------------------------------------- #
-MSG_SOMENTE_CELULAR = ("Supervisores e vigilantes acessam o sistema somente pelo celular. "
+MSG_SOMENTE_CELULAR = ("O seu perfil de acesso permite entrar no sistema somente pelo celular. "
                        "Abra o endereço no navegador do seu celular. Se já estiver no celular, desative a opção "
                        "\"Versão para computador\" (ou \"Site para desktop\") no menu do navegador.")
 
@@ -570,7 +637,7 @@ def tipo_dispositivo(ua=None):
 
 
 def acesso_permitido_no_dispositivo(user):
-    if user["perfil"] == "admin" or cfg("somente_celular") != "1" or pode("computador", user):
+    if cfg("somente_celular") != "1" or pode("computador", user):
         return True
     return tipo_dispositivo() == "celular"
 
@@ -599,7 +666,7 @@ def contexto():
     if "csrf" not in session:
         session["csrf"] = secrets.token_hex(16)
     return {
-        "csrf": session["csrf"], "user": g.get("user"), "PERFIS": PERFIS, "pode": pode,
+        "csrf": session["csrf"], "user": g.get("user"), "PERFIS": perfis_dict() if g.get("user") else {}, "pode": pode,
         "ver_valores": pode("valores"),
         "VERSAO": VERSAO, "empresa": cfg("empresa"), "mapa_externo": cfg("mapa_externo") == "1", "agora_ano": date.today().year, "agora_txt": datetime.now().strftime("%d/%m/%Y %H:%M"), "STATUS_GPS": STATUS_GPS, "link_mapa": link_mapa,
     }
@@ -621,7 +688,6 @@ def login_required(*perfis):
     return deco
 
 
-GESTAO = ("admin", "supervisor")
 
 
 @app.template_filter("dt")
@@ -717,7 +783,7 @@ def minha_senha():
 @login_required()
 def inicio():
     db = get_db()
-    if g.user["perfil"] == "vigilante":
+    if not pode("ver_equipe"):
         meus = db.execute(
             "SELECT c.*, v.prefixo, v.placa FROM checklists c JOIN veiculos v ON v.id = c.veiculo_id "
             "WHERE c.usuario_id = ? ORDER BY c.data_hora DESC LIMIT 15", (g.user["id"],)).fetchall()
@@ -758,7 +824,8 @@ def api_alertas():
 # Veículos
 # --------------------------------------------------------------------------- #
 @app.route("/veiculos")
-@login_required(*GESTAO)
+@login_required()
+@requer("veiculos")
 def veiculos():
     db = get_db()
     lista = db.execute("SELECT v.*, s.nome AS supervisor FROM veiculos v LEFT JOIN usuarios s ON s.id = v.supervisor_id"
@@ -791,7 +858,8 @@ def _form_veiculo():
 
 
 @app.route("/veiculos/novo", methods=["GET", "POST"])
-@login_required("admin")
+@login_required()
+@requer("veiculos_editar")
 def veiculo_novo():
     v = _form_veiculo() if request.method == "POST" else {"status": "Ativo", "km_atual": 0}
     if request.method == "POST":
@@ -815,7 +883,8 @@ def veiculo_novo():
 
 
 @app.route("/veiculos/<int:vid>/editar", methods=["GET", "POST"])
-@login_required("admin")
+@login_required()
+@requer("veiculos_editar")
 def veiculo_editar(vid):
     db = get_db()
     atual = db.execute("SELECT * FROM veiculos WHERE id = ?", (vid,)).fetchone() or abort(404)
@@ -837,7 +906,8 @@ def veiculo_editar(vid):
 
 
 @app.route("/veiculos/<int:vid>")
-@login_required(*GESTAO)
+@login_required()
+@requer("veiculos")
 def veiculo_ver(vid):
     db = get_db()
     v = db.execute("SELECT v.*, s.nome AS supervisor FROM veiculos v LEFT JOIN usuarios s ON s.id = v.supervisor_id"
@@ -856,7 +926,8 @@ def veiculo_ver(vid):
 
 
 @app.route("/veiculos/<int:vid>/planos", methods=["GET", "POST"])
-@login_required("admin")
+@login_required()
+@requer("veiculos_editar")
 def veiculo_planos(vid):
     db = get_db()
     v = db.execute("SELECT * FROM veiculos WHERE id = ?", (vid,)).fetchone() or abort(404)
@@ -893,6 +964,7 @@ def itens_checklist():
 
 @app.route("/checklist/novo", methods=["GET", "POST"])
 @login_required()
+@requer("checklist")
 def checklist_novo():
     db = get_db()
     veics = db.execute("SELECT * FROM veiculos WHERE status != 'Inativo' ORDER BY prefixo").fetchall()
@@ -977,7 +1049,7 @@ def checklists():
     sql = ("SELECT c.*, v.prefixo, v.placa, u.nome AS usuario FROM checklists c "
            "JOIN veiculos v ON v.id = c.veiculo_id JOIN usuarios u ON u.id = c.usuario_id WHERE 1=1")
     p = []
-    if g.user["perfil"] == "vigilante":
+    if not pode("ver_equipe"):
         sql += " AND c.usuario_id = ?"
         p.append(g.user["id"])
     if a.get("veiculo"):
@@ -1003,7 +1075,7 @@ def checklist_ver(cid):
     c = db.execute("SELECT c.*, v.prefixo, v.placa, v.modelo, u.nome AS usuario FROM checklists c "
                    "JOIN veiculos v ON v.id = c.veiculo_id JOIN usuarios u ON u.id = c.usuario_id WHERE c.id = ?",
                    (cid,)).fetchone() or abort(404)
-    if g.user["perfil"] == "vigilante" and c["usuario_id"] != g.user["id"]:
+    if not pode("ver_equipe") and c["usuario_id"] != g.user["id"]:
         abort(403)
     itens = db.execute("SELECT * FROM checklist_itens WHERE checklist_id = ? ORDER BY id", (cid,)).fetchall()
     fotos = db.execute("SELECT * FROM checklist_fotos WHERE checklist_id = ?", (cid,)).fetchall()
@@ -1022,7 +1094,8 @@ def foto(nome):
 # Manutenções
 # --------------------------------------------------------------------------- #
 @app.route("/manutencoes")
-@login_required(*GESTAO)
+@login_required()
+@requer("manutencoes")
 def manutencoes():
     db = get_db()
     a = request.args
@@ -1113,7 +1186,8 @@ def _salvar_manutencao(db, mid=None):
 
 
 @app.route("/manutencoes/nova", methods=["GET", "POST"])
-@login_required(*GESTAO)
+@login_required()
+@requer("manutencoes")
 def manutencao_nova():
     db = get_db()
     if request.method == "POST":
@@ -1131,7 +1205,8 @@ def manutencao_nova():
 
 
 @app.route("/manutencoes/<int:mid>", methods=["GET", "POST"])
-@login_required(*GESTAO)
+@login_required()
+@requer("manutencoes")
 def manutencao_editar(mid):
     db = get_db()
     m = db.execute("SELECT * FROM manutencoes WHERE id = ?", (mid,)).fetchone() or abort(404)
@@ -1174,7 +1249,7 @@ SQL_ABAST = ("SELECT a.*, v.prefixo, v.placa, u.nome AS usuario, s.nome AS super
 
 
 @app.route("/abastecimentos")
-@login_required(*GESTAO)
+@login_required()
 @requer("valores")
 def abastecimentos():
     db = get_db()
@@ -1228,7 +1303,7 @@ def _salvar_abastecimento(db, aid=None):
     if erro:
         flash(erro, "erro")
         return None
-    if pode("valores") and g.user["perfil"] in GESTAO and "supervisor_id" in f:
+    if pode("valores") and pode("ver_equipe") and "supervisor_id" in f:
         sup = supervisor_valido(db, f.get("supervisor_id")) or v["supervisor_id"]
     else:
         sup = v["supervisor_id"]
@@ -1268,13 +1343,13 @@ def abastecimento_novo():
     if request.method == "POST":
         if _salvar_abastecimento(db):
             flash("Abastecimento registrado.", "ok")
-            return redirect(url_for("abastecimentos" if pode("valores") and g.user["perfil"] in GESTAO else "inicio"))
+            return redirect(url_for("abastecimentos" if pode("valores") else "inicio"))
         return _form_abast(dict(request.form))
     return _form_abast({"data": hoje(), "tanque_cheio": 1, "veiculo_id": to_int(request.args.get("veiculo"))})
 
 
 @app.route("/abastecimentos/<int:aid>", methods=["GET", "POST"])
-@login_required(*GESTAO)
+@login_required()
 @requer("valores")
 def abastecimento_editar(aid):
     db = get_db()
@@ -1454,7 +1529,7 @@ def _filtros_gestao():
 
 
 @app.route("/gestao")
-@login_required(*GESTAO)
+@login_required()
 @requer("valores")
 def gestao():
     db = get_db()
@@ -1480,7 +1555,7 @@ def gestao():
 
 
 @app.route("/gestao/csv")
-@login_required(*GESTAO)
+@login_required()
 @requer("valores")
 def gestao_csv():
     preset, de, ate, f = _filtros_gestao()
@@ -1548,7 +1623,8 @@ def _periodo():
 
 
 @app.route("/relatorios")
-@login_required(*GESTAO)
+@login_required()
+@requer("relatorios")
 def relatorios():
     de, ate = _periodo()
     linhas = km_rodado_periodo(de, ate)
@@ -1559,7 +1635,8 @@ def relatorios():
 
 
 @app.route("/relatorios/csv/<tipo>")
-@login_required(*GESTAO)
+@login_required()
+@requer("relatorios")
 def relatorio_csv(tipo):
     de, ate = _periodo()
     admin = pode("valores")   # valores (R$) só para quem tem a permissão (administrador sempre)
@@ -1637,6 +1714,7 @@ def cadastros():
          "fornecedores": q("SELECT COUNT(*) FROM fornecedores WHERE ativo = 1"),
          "combustiveis": len(tipos_combustivel()), "itens": len(itens_checklist())}
     por_perfil = {r[0]: r[1] for r in db.execute("SELECT perfil, COUNT(*) FROM usuarios WHERE ativo = 1 GROUP BY perfil")}
+    n["perfis"] = q("SELECT COUNT(*) FROM perfis")
     return render_template("cadastros.html", n=n, por_perfil=por_perfil)
 
 
@@ -1646,7 +1724,7 @@ def usuarios():
     db = get_db()
     perfil = request.args.get("perfil")
     sql, p = "SELECT * FROM usuarios WHERE 1=1", []
-    if perfil in PERFIS:
+    if perfil in perfis_dict():
         sql += " AND perfil = ?"
         p.append(perfil)
     if request.args.get("situacao") == "inativos":
@@ -1669,7 +1747,7 @@ def usuario_novo():
     if request.method == "POST":
         f, db = request.form, get_db()
         nome, login_, senha = f.get("nome", "").strip(), f.get("login", "").strip(), f.get("senha", "")
-        perfil = f.get("perfil") if f.get("perfil") in PERFIS else "vigilante"
+        perfil = f.get("perfil") if f.get("perfil") in perfis_dict() else "vigilante"
         if not nome or not login_ or len(senha) < SENHA_MIN:
             flash(f"Preencha nome, login e senha (mínimo {SENHA_MIN} caracteres).", "erro")
         elif " " in login_:
@@ -1695,7 +1773,7 @@ def usuario_editar(uid):
     atual = db.execute("SELECT * FROM usuarios WHERE id = ?", (uid,)).fetchone() or abort(404)
     if request.method == "POST":
         f = request.form
-        perfil = f.get("perfil") if f.get("perfil") in PERFIS else "vigilante"
+        perfil = f.get("perfil") if f.get("perfil") in perfis_dict() else "vigilante"
         ativo = 1 if f.get("ativo") else 0
         nome = f.get("nome", "").strip()
         if uid == g.user["id"] and (perfil != "admin" or not ativo):
@@ -1717,22 +1795,103 @@ def usuario_editar(uid):
     return _form_usuario(dict(atual), False)
 
 
+def _chave_perfil(nome):
+    import unicodedata
+    base = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode().lower()
+    base = "".join(c if c.isalnum() else "_" for c in base).strip("_")[:30] or "perfil"
+    chave, n = base, 2
+    while get_db().execute("SELECT 1 FROM perfis WHERE chave = ?", (chave,)).fetchone():
+        chave, n = f"{base}_{n}", n + 1
+    return chave
+
+
 @app.route("/cadastros/perfis", methods=["GET", "POST"])
 @login_required("admin")
 def perfis():
     db = get_db()
+    lista = db.execute("SELECT p.*, (SELECT COUNT(*) FROM usuarios u WHERE u.perfil = p.chave AND u.ativo = 1) AS qtd"
+                       " FROM perfis p ORDER BY p.sistema DESC, p.chave = 'vigilante', p.chave = 'supervisor', p.nome"
+                       ).fetchall()
     if request.method == "POST":
-        for pf in PERMISSOES_PADRAO:
-            for k, _n, _d in PERMISSOES:
-                db.execute("INSERT OR REPLACE INTO config (chave, valor) VALUES (?, ?)",
-                           (f"perm_{pf}_{k}", "1" if request.form.get(f"{pf}_{k}") else "0"))
+        for pf in lista:
+            if pf["chave"] == "admin":
+                continue
+            db.execute("DELETE FROM perfil_permissoes WHERE perfil = ?", (pf["chave"],))
+            for perm in PERMISSOES_CHAVES:
+                if request.form.get(f"{pf['chave']}__{perm}"):
+                    db.execute("INSERT INTO perfil_permissoes (perfil, permissao) VALUES (?,?)", (pf["chave"], perm))
         db.commit()
-        flash("Perfis de acesso atualizados.", "ok")
+        flash("Permissões salvas. Valem a partir da próxima página que cada usuário abrir.", "ok")
         return redirect(url_for("perfis"))
-    atual = {pf: {k: cfg(f"perm_{pf}_{k}") == "1" for k, _n, _d in PERMISSOES} for pf in PERMISSOES_PADRAO}
-    qtd = {r[0]: r[1] for r in db.execute("SELECT perfil, COUNT(*) FROM usuarios WHERE ativo = 1 GROUP BY perfil")}
-    return render_template("perfis.html", PERMISSOES=PERMISSOES, atual=atual, qtd=qtd,
+    atual = {pf["chave"]: permissoes_do_perfil(pf["chave"]) for pf in lista}
+    grupos = {}
+    for chave, nome, desc, grupo in PERMISSOES:
+        grupos.setdefault(grupo, []).append((chave, nome, desc))
+    return render_template("perfis.html", lista=lista, grupos=grupos, atual=atual,
                            somente_celular=cfg("somente_celular") == "1")
+
+
+@app.route("/cadastros/perfis/novo", methods=["POST"])
+@login_required("admin")
+def perfil_novo():
+    db = get_db()
+    nome = request.form.get("nome", "").strip()
+    if not nome:
+        flash("Informe o nome do novo perfil.", "erro")
+        return redirect(url_for("perfis"))
+    if db.execute("SELECT 1 FROM perfis WHERE nome = ?", (nome,)).fetchone():
+        flash("Já existe um perfil com esse nome.", "erro")
+        return redirect(url_for("perfis"))
+    chave = _chave_perfil(nome)
+    db.execute("INSERT INTO perfis (chave, nome, descricao) VALUES (?,?,?)",
+               (chave, nome, request.form.get("descricao", "").strip()))
+    base = request.form.get("copiar_de")
+    if base == "admin":
+        perms = [p for p in PERMISSOES_CHAVES]
+    else:
+        perms = [r[0] for r in db.execute("SELECT permissao FROM perfil_permissoes WHERE perfil = ?", (base or "",))]
+    for perm in perms:
+        db.execute("INSERT INTO perfil_permissoes (perfil, permissao) VALUES (?,?)", (chave, perm))
+    db.commit()
+    flash(f"Perfil \"{nome}\" criado. Confira as permissões na coluna dele e clique em Salvar permissões.", "ok")
+    return redirect(url_for("perfis", destaque=chave) + f"#p-{chave}")
+
+
+@app.route("/cadastros/perfis/<chave>", methods=["GET", "POST"])
+@login_required("admin")
+def perfil_editar(chave):
+    db = get_db()
+    pf = db.execute("SELECT * FROM perfis WHERE chave = ?", (chave,)).fetchone() or abort(404)
+    qtd = db.execute("SELECT COUNT(*) FROM usuarios WHERE perfil = ?", (chave,)).fetchone()[0]
+    if request.method == "POST":
+        if request.form.get("excluir"):
+            if pf["sistema"]:
+                flash("Os perfis padrão do sistema não podem ser excluídos.", "erro")
+            elif qtd:
+                flash(f"Este perfil tem {qtd} usuário(s). Mude o perfil deles em Usuários antes de excluir.", "erro")
+            else:
+                db.execute("DELETE FROM perfil_permissoes WHERE perfil = ?", (chave,))
+                db.execute("DELETE FROM perfis WHERE chave = ?", (chave,))
+                db.commit()
+                flash(f"Perfil \"{pf['nome']}\" excluído.", "ok")
+                return redirect(url_for("perfis"))
+            return redirect(url_for("perfil_editar", chave=chave))
+        nome = request.form.get("nome", "").strip()
+        if not nome:
+            flash("Informe o nome.", "erro")
+        elif chave == "admin" and nome != pf["nome"]:
+            flash("O perfil Administrador não pode ser renomeado.", "erro")
+        else:
+            try:
+                db.execute("UPDATE perfis SET nome = ?, descricao = ? WHERE chave = ?",
+                           (nome, request.form.get("descricao", "").strip(), chave))
+                db.commit()
+                flash("Perfil atualizado.", "ok")
+                return redirect(url_for("perfis"))
+            except sqlite3.IntegrityError:
+                flash("Já existe um perfil com esse nome.", "erro")
+    usuarios_pf = db.execute("SELECT id, nome, login, ativo FROM usuarios WHERE perfil = ? ORDER BY nome", (chave,)).fetchall()
+    return render_template("perfil_form.html", pf=pf, qtd=qtd, usuarios_pf=usuarios_pf)
 
 
 @app.route("/cadastros/tipos-manutencao", methods=["GET", "POST"])

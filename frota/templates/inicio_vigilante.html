@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% block titulo %}Início{% endblock %}
 {% block conteudo %}
 <h1>Olá, {{ user.nome.split(' ')[0] }}!</h1>
-<a class="btn grande" href="{{ url_for('checklist_novo') }}">📋 Fazer check list da VTR</a>
+{% if pode('checklist') %}<a class="btn grande" href="{{ url_for('checklist_novo') }}">📋 Fazer check list da VTR</a>{% endif %}
 {% if pode('abastecer') %}<a class="btn grande sec" style="margin-top:10px" href="{{ url_for('abastecimento_novo') }}">⛽ Registrar abastecimento</a>{% endif %}
 <h2>Meus últimos check lists</h2>
 <div class="tbl"><table>

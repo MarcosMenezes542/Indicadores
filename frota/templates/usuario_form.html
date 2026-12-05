@@ -21,9 +21,8 @@
 </form>
 {% endblock %}
 {% block scripts %}<script>
-const INFO = {admin: 'Administrador: acesso completo pelo computador, tablet ou celular — cadastros, configurações, valores e painel de gestão.',
-  supervisor: 'Supervisor: check lists, veículos, manutenções, alertas e relatório de KM. Demais permissões em "Perfis de acesso".',
-  vigilante: 'Vigilante: faz check lists (e abastecimentos, se permitido) e vê só os próprios registros.'};
 const sel = document.getElementById('perfil'), info = document.getElementById('perfil-info');
-const upd = () => info.textContent = INFO[sel.value] || ''; sel.addEventListener('change', upd); upd();
+const upd = () => { info.textContent = sel.value === 'admin' ? 'Administrador: acesso completo, inclusive cadastros, configurações e valores.'
+  : 'As permissões deste perfil são definidas em Cadastros → Perfis de acesso.'; };
+sel.addEventListener('change', upd); upd();
 </script>{% endblock %}
