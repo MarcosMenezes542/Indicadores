@@ -19,7 +19,9 @@
   <div class="campo"><label>Data de conclusão</label><input type="date" name="data_conclusao" value="{{ m.data_conclusao or '' }}"></div>
   <div class="campo"><label>KM no serviço</label><input name="km" id="km" inputmode="numeric" value="{{ m.km or '' }}"></div>
   <div class="campo"><label>Oficina / fornecedor</label><input name="oficina" value="{{ m.oficina or '' }}"></div>
-  <div class="campo"><label>Custo (R$)</label><input name="custo" inputmode="decimal" value="{{ ('%.2f'|format(m.custo|float)).replace('.', ',') if m.custo else '' }}"></div>
+  {% if user.perfil == 'admin' %}<div class="campo"><label>Supervisor responsável</label><select name="supervisor_id" id="supervisor"><option value="">— o do veículo —</option>
+    {% for s in supervisores %}<option value="{{ s.id }}" {{ 'selected' if m.supervisor_id|string == s.id|string }}>{{ s.nome }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Custo (R$)</label><input name="custo" inputmode="decimal" value="{{ ('%.2f'|format(m.custo|float)).replace('.', ',') if m.custo else '' }}"></div>{% endif %}
 </div>
 <div class="campo"><label>Observações</label><textarea name="observacoes">{{ m.observacoes or '' }}</textarea></div>
 <label><input type="checkbox" name="veiculo_parado" value="1"> Veículo parado / indisponível (marca como "Em manutenção")</label>

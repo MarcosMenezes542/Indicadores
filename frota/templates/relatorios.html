@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% block titulo %}Relatórios{% endblock %}
 {% block conteudo %}
-<h1>Relatório de KM rodado e custos</h1>
+<h1>Relatório de KM rodado{{ ' e custos' if user.perfil == 'admin' }}</h1>
 <form class="filtros card">
   <div><label>De</label><input type="date" name="de" value="{{ de }}"></div>
   <div><label>Até</label><input type="date" name="ate" value="{{ ate }}"></div>
@@ -8,26 +8,27 @@
   <div><button class="btn sec" type="button" onclick="print()">🖨 Imprimir</button></div>
 </form>
 <div class="acoes"><span class="mut">Exportar para Excel (CSV):</span>
-  <a class="btn sec peq" href="{{ url_for('relatorio_csv', tipo='km', de=de, ate=ate) }}">KM e custos</a>
+  <a class="btn sec peq" href="{{ url_for('relatorio_csv', tipo='km', de=de, ate=ate) }}">KM{{ ' e custos' if user.perfil == 'admin' }}</a>
   <a class="btn sec peq" href="{{ url_for('relatorio_csv', tipo='checklists', de=de, ate=ate) }}">Check lists</a>
-  <a class="btn sec peq" href="{{ url_for('relatorio_csv', tipo='manutencoes', de=de, ate=ate) }}">Manutenções</a></div>
+  <a class="btn sec peq" href="{{ url_for('relatorio_csv', tipo='manutencoes', de=de, ate=ate) }}">Manutenções</a>
+  {% if user.perfil == 'admin' %}<a class="btn sec peq" href="{{ url_for('relatorio_csv', tipo='abastecimentos', de=de, ate=ate) }}">Abastecimentos</a>{% endif %}</div>
 <div class="grid" style="margin-bottom:16px">
   <div class="kpi in"><div class="n">{{ tot.rodado|km }}</div><div class="l">KM rodado no período</div></div>
   <div class="kpi ok"><div class="n">{{ tot.checklists }}</div><div class="l">Check lists ({{ tot.com_problema }} com problema)</div></div>
-  <div class="kpi av"><div class="n">{{ tot.custo_total|moeda }}</div><div class="l">Custo de manutenção</div></div>
-  <div class="kpi in"><div class="n">{{ (tot.custo_total / tot.rodado)|moeda if tot.rodado else '-' }}</div><div class="l">Custo médio por km</div></div>
+  {% if user.perfil == 'admin' %}<div class="kpi av"><div class="n">{{ tot.custo_total|moeda }}</div><div class="l">Gasto total (manutenção + combustível)</div></div>
+  <div class="kpi in"><div class="n">{{ (tot.custo_total / tot.rodado)|moeda if tot.rodado else '-' }}</div><div class="l">Custo médio por km</div></div>{% endif %}
 </div>
 <div class="tbl"><table>
 <tr><th>Veículo</th><th class="num">KM inicial</th><th class="num">KM final</th><th class="num">KM rodado</th><th class="num">Check lists</th>
-<th class="num">Preventiva</th><th class="num">Corretiva</th><th class="num">Total</th><th class="num">R$/km</th></tr>
+{% if user.perfil == 'admin' %}<th class="num">Combustível</th><th class="num">Preventiva</th><th class="num">Corretiva</th><th class="num">Total</th><th class="num">R$/km</th>{% endif %}</tr>
 {% for l in linhas %}<tr><td><a href="{{ url_for('veiculo_ver', vid=l.id) }}"><b>{{ l.prefixo }}</b></a> <span class="mut">{{ l.placa }}</span></td>
 <td class="num">{{ l.km_ini|km }}</td><td class="num">{{ l.km_fim|km }}</td><td class="num"><b>{{ l.rodado|km }}</b></td>
 <td class="num">{{ l.checklists }}{% if l.com_problema %} <span class="tag er">{{ l.com_problema }}</span>{% endif %}</td>
-<td class="num">{{ l.custo_prev|moeda }}</td><td class="num">{{ l.custo_corr|moeda }}</td><td class="num">{{ l.custo_total|moeda }}</td>
-<td class="num">{{ l.custo_km|moeda if l.custo_km else '-' }}</td></tr>
-{% else %}<tr><td colspan="9" class="mut">Sem veículos.</td></tr>{% endfor %}
+{% if user.perfil == 'admin' %}<td class="num">{{ l.custo_comb|moeda }}</td><td class="num">{{ l.custo_prev|moeda }}</td><td class="num">{{ l.custo_corr|moeda }}</td><td class="num">{{ l.custo_total|moeda }}</td>
+<td class="num">{{ l.custo_km|moeda if l.custo_km else '-' }}</td>{% endif %}</tr>
+{% else %}<tr><td colspan="{{ 10 if user.perfil == 'admin' else 5 }}" class="mut">Sem veículos.</td></tr>{% endfor %}
 <tr style="font-weight:700;background:#f8fafc"><td>Total</td><td></td><td></td><td class="num">{{ tot.rodado|km }}</td><td class="num">{{ tot.checklists }}</td>
-<td class="num">{{ tot.custo_prev|moeda }}</td><td class="num">{{ tot.custo_corr|moeda }}</td><td class="num">{{ tot.custo_total|moeda }}</td><td></td></tr>
+{% if user.perfil == 'admin' %}<td class="num">{{ tot.custo_comb|moeda }}</td><td class="num">{{ tot.custo_prev|moeda }}</td><td class="num">{{ tot.custo_corr|moeda }}</td><td class="num">{{ tot.custo_total|moeda }}</td><td></td>{% endif %}</tr>
 </table></div>
-<p class="mut">KM rodado = maior leitura de odômetro no período − última leitura anterior ao período (check lists e manutenções).</p>
+<p class="mut">KM rodado = maior leitura de odômetro no período − última leitura anterior ao período (check lists, abastecimentos e manutenções).</p>
 {% endblock %}

@@ -1,0 +1,148 @@
+{% extends 'base.html' %}{% block titulo %}Painel de gestão{% endblock %}
+{% macro num(v, casas=1) %}{{ ('{:,.%df}'|format(casas)).format(v).replace(',', 'X').replace('.', ',').replace('X', '.') }}{% endmacro %}
+{% macro delta(k, sobe_bom=False) %}{% set p = variacao.get(k) %}{% if p is not none %}{% set bom = (p >= 0) == sobe_bom %}
+<div class="gr-delta {{ 'bom' if bom else 'ruim' }}" title="Comparado a {{ ant_de|dt }} – {{ ant_ate|dt }}">{{ '▲' if p >= 0 else '▼' }} {{ num(p|abs) }}% <span>vs período anterior</span></div>
+{% else %}<div class="gr-delta neutro"><span>sem base de comparação</span></div>{% endif %}{% endmacro %}
+{% block conteudo %}
+<div class="acoes gr-topo"><div style="flex:1;min-width:220px"><h1 style="margin:0">Painel de gestão da frota</h1>
+<div class="mut">{{ de|dt }} a {{ ate|dt }}{% for v in veiculos if v.id == f.vid %} · {{ v.prefixo }}{% endfor %}{% for s in supervisores if s.id == f.sid %} · {{ s.nome }}{% endfor %}{% if f.comb %} · {{ f.comb }}{% endif %}{% if f.gasto %} · só {{ 'combustível' if f.gasto == 'combustivel' else 'manutenção' }}{% endif %}</div></div>
+<a class="btn sec" href="{{ url_for('gestao_csv', **request.args) }}">⬇ Exportar (Excel)</a>
+<button class="btn sec" type="button" onclick="print()">🖨 Imprimir</button></div>
+
+<form class="card gr-filtros" id="filtros">
+  <div><label>Período</label><select name="p" onchange="document.getElementById('datas').hidden = !!this.value; if (this.value) this.form.submit()">
+    {% for k, nome in PERIODOS %}<option value="{{ k }}" {{ 'selected' if preset==k }}>{{ nome }}</option>{% endfor %}
+    <option value="" {{ 'selected' if not preset }}>Personalizado…</option></select></div>
+  <div id="datas" class="gr-datas" {{ 'hidden' if preset }}>
+    <div><label>De</label><input type="date" name="de" value="{{ de }}"></div>
+    <div><label>Até</label><input type="date" name="ate" value="{{ ate }}"></div></div>
+  <div><label>Veículo</label><select name="veiculo"><option value="">Todos os veículos</option>
+    {% for v in veiculos %}<option value="{{ v.id }}" {{ 'selected' if f.vid == v.id }}>{{ v.prefixo }} · {{ v.placa }}</option>{% endfor %}</select></div>
+  <div><label>Supervisor</label><select name="supervisor"><option value="">Todos os supervisores</option>
+    {% for s in supervisores %}<option value="{{ s.id }}" {{ 'selected' if f.sid == s.id }}>{{ s.nome }}</option>{% endfor %}</select></div>
+  <div><label>Combustível</label><select name="combustivel"><option value="">Todos</option>
+    {% for c in TIPOS_COMBUSTIVEL %}<option {{ 'selected' if f.comb == c }}>{{ c }}</option>{% endfor %}</select></div>
+  <div><label>Tipo de gasto</label><select name="gasto">
+    <option value="">Combustível + manutenção</option>
+    <option value="combustivel" {{ 'selected' if f.gasto=='combustivel' }}>Só combustível</option>
+    <option value="manutencao" {{ 'selected' if f.gasto=='manutencao' }}>Só manutenção</option></select></div>
+  <div class="gr-botoes"><button class="btn">Aplicar filtros</button>
+    {% if f.vid or f.sid or f.comb or f.gasto or preset != '6m' %}<a class="btn sec" href="{{ url_for('gestao') }}">Limpar</a>{% endif %}</div>
+</form>
+
+{% set t = d.tot %}
+<div class="gr-kpis">
+  <div class="gr-kpi destaque"><div class="l">Gasto total</div><div class="n">{{ t.total|moeda }}</div>{{ delta('total') }}</div>
+  <div class="gr-kpi"><div class="l"><span class="gr-sw" style="background:#257de0"></span>Combustível</div><div class="n">{{ t.comb|moeda }}</div>{{ delta('comb') }}</div>
+  <div class="gr-kpi"><div class="l"><span class="gr-sw" style="background:#f47230"></span><span class="gr-sw" style="background:#00b894;margin-left:-3px"></span>Manutenção</div><div class="n">{{ t.manut|moeda }}</div>
+    <div class="mut gr-mini">Prev. {{ t.prev|moeda }} · Corr. {{ t.corr|moeda }}</div></div>
+  <div class="gr-kpi"><div class="l">Litros abastecidos</div><div class="n">{{ num(t.litros) }} L</div><div class="mut gr-mini">{{ t.abastecimentos }} abastecimento(s)</div></div>
+  <div class="gr-kpi"><div class="l">KM rodado</div><div class="n">{{ t.km|km }} km</div>{{ delta('km', True) }}</div>
+  <div class="gr-kpi"><div class="l">Custo por km</div><div class="n">{{ t.custo_km|moeda if t.custo_km else '-' }}</div>{{ delta('custo_km') }}</div>
+  <div class="gr-kpi"><div class="l">Consumo médio</div><div class="n">{{ num(t.consumo) ~ ' km/l' if t.consumo else '-' }}</div>{{ delta('consumo', True) }}</div>
+  <div class="gr-kpi"><div class="l">Preço médio do litro</div><div class="n">{{ t.preco_litro|moeda if t.preco_litro else '-' }}</div>{{ delta('preco_litro') }}</div>
+</div>
+
+{% set legenda %}<div class="gr-legenda"><span><i style="background:#257de0"></i>Combustível</span><span><i style="background:#f47230"></i>Manutenção preventiva</span><span><i style="background:#00b894"></i>Manutenção corretiva</span></div>{% endset %}
+
+<div class="gr-grade">
+  <div class="card gr-card largo"><h3>Gastos por mês</h3>{{ legenda }}<div id="g-mes" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Litros abastecidos por veículo</h3><div id="g-litros" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>KM rodado por veículo</h3><div id="g-km" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Gasto por veículo</h3>{{ legenda }}<div id="g-veic" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Gasto por supervisor responsável</h3>{{ legenda }}<div id="g-sup" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Custo por km rodado</h3><div class="mut gr-sub">Combustível + manutenção ÷ km rodado. Quanto menor, melhor.</div><div id="g-ckm" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Consumo médio (km por litro)</h3><div class="mut gr-sub">Entre o 1º e o último abastecimento do período. Quanto maior, melhor.</div><div id="g-cons" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Preço médio do litro por mês</h3><div id="g-preco" class="gr-area"></div></div>
+  <div class="card gr-card"><h3>Gasto por tipo de combustível</h3><div id="g-comb" class="gr-area"></div></div>
+</div>
+
+<div class="acoes" style="margin-top:20px"><h2 style="margin:0;flex:1">Resumo por veículo</h2>
+  <input type="search" id="busca" placeholder="Buscar veículo, placa ou supervisor…" style="max-width:300px"></div>
+<div class="tbl"><table id="tab-veic" class="ordenavel">
+<thead><tr><th data-t="txt">Veículo</th><th data-t="txt" class="esconde-cel">Supervisor</th><th class="num" data-t="num">KM rodado</th>
+<th class="num esconde-cel" data-t="num">Abast.</th><th class="num" data-t="num">Litros</th><th class="num" data-t="num">Combustível</th>
+<th class="num esconde-cel" data-t="num">R$/litro</th><th class="num esconde-cel" data-t="num">km/l</th><th class="num" data-t="num">Manutenção</th>
+<th class="num" data-t="num">Total</th><th class="num" data-t="num">R$/km</th></tr></thead>
+<tbody>
+{% for l in d.veiculos %}<tr onclick="location='{{ url_for('veiculo_ver', vid=l.id) }}'" style="cursor:pointer">
+<td data-v="{{ l.nome }}"><b>{{ l.nome }}</b> <span class="mut">{{ l.placa }}</span>{% if l.status != 'Ativo' %} <span class="tag {{ 'av' if l.status == 'Em manutenção' else 'ne' }}">{{ l.status }}</span>{% endif %}</td>
+<td class="esconde-cel">{{ l.supervisor }}</td>
+<td class="num" data-v="{{ l.km }}">{{ l.km|km }}</td><td class="num esconde-cel" data-v="{{ l.abastecimentos }}">{{ l.abastecimentos }}</td>
+<td class="num" data-v="{{ l.litros }}">{{ num(l.litros) }}</td><td class="num" data-v="{{ l.comb }}">{{ l.comb|moeda }}</td>
+<td class="num esconde-cel" data-v="{{ l.preco_litro or 0 }}">{{ l.preco_litro|moeda if l.preco_litro else '-' }}</td>
+<td class="num esconde-cel" data-v="{{ l.consumo or 0 }}">{{ num(l.consumo) if l.consumo else '-' }}</td>
+<td class="num" data-v="{{ l.manut }}">{{ l.manut|moeda }}</td><td class="num" data-v="{{ l.total }}"><b>{{ l.total|moeda }}</b></td>
+<td class="num" data-v="{{ l.custo_km or 0 }}">{{ l.custo_km|moeda if l.custo_km else '-' }}</td></tr>
+{% else %}<tr><td colspan="11" class="mut">Nenhum registro no período com estes filtros.</td></tr>{% endfor %}
+</tbody>
+{% if d.veiculos %}<tfoot><tr class="total"><td>Total ({{ d.veiculos|length }} veículos)</td><td class="esconde-cel"></td><td class="num">{{ t.km|km }}</td><td class="num esconde-cel">{{ t.abastecimentos }}</td>
+<td class="num">{{ num(t.litros) }}</td><td class="num">{{ t.comb|moeda }}</td><td class="num esconde-cel">{{ t.preco_litro|moeda if t.preco_litro else '-' }}</td>
+<td class="num esconde-cel">{{ num(t.consumo) if t.consumo else '-' }}</td><td class="num">{{ t.manut|moeda }}</td><td class="num">{{ t.total|moeda }}</td>
+<td class="num">{{ t.custo_km|moeda if t.custo_km else '-' }}</td></tr></tfoot>{% endif %}
+</table></div>
+
+<h2>Por supervisor responsável</h2>
+<div class="tbl"><table>
+<tr><th>Supervisor</th><th class="num">Veículos</th><th class="num">Combustível</th><th class="num">Preventiva</th><th class="num">Corretiva</th><th class="num">Total</th><th class="num">% do total</th></tr>
+{% for l in d.supervisores %}<tr><td><b>{{ l.nome }}</b></td><td class="num">{{ l.veiculos if l.veiculos is not none else '-' }}</td>
+<td class="num">{{ l.comb|moeda }}</td><td class="num">{{ l.prev|moeda }}</td><td class="num">{{ l.corr|moeda }}</td><td class="num"><b>{{ l.total|moeda }}</b></td>
+<td class="num">{{ num(100 * l.total / t.total) if t.total else '-' }}%</td></tr>
+{% else %}<tr><td colspan="7" class="mut">Nenhum gasto registrado no período.</td></tr>{% endfor %}
+</table></div>
+
+<details class="card" style="margin-top:16px"><summary><b>Dados mês a mês</b></summary>
+<div class="tbl" style="margin-top:10px"><table>
+<tr><th>Mês</th><th class="num">Litros</th><th class="num">Combustível</th><th class="num">Preventiva</th><th class="num">Corretiva</th><th class="num">Total</th><th class="num">R$/litro</th></tr>
+{% for m in d.graficos.meses %}{% set c = d.graficos.mensal[loop.index0] %}{% set pr = d.graficos.preco_mes[loop.index0] %}
+<tr><td>{{ m }}</td><td class="num">{{ num(d.graficos.litros_mes[loop.index0]) }}</td><td class="num">{{ c[0]|moeda }}</td><td class="num">{{ c[1]|moeda }}</td><td class="num">{{ c[2]|moeda }}</td><td class="num"><b>{{ (c[0]+c[1]+c[2])|moeda }}</b></td>
+<td class="num">{{ pr|moeda if pr else '-' }}</td></tr>{% endfor %}
+</table></div></details>
+<p class="mut">Manutenções entram pelo custo das ordens <b>concluídas</b>, na data de conclusão. KM rodado = maior leitura do odômetro no período − última leitura anterior (check lists, abastecimentos e manutenções). O supervisor responsável é o informado no lançamento ou, se não houver, o do veículo. A comparação usa o período anterior de mesma duração ({{ ant_de|dt }} a {{ ant_ate|dt }}).</p>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='graficos.js') }}"></script>
+<script>
+(() => {
+  const G = {{ d.graficos|tojson }};
+  const AZUL = '#257de0';
+  const SERIES = [{nome: 'Combustível', cor: AZUL}, {nome: 'Manutenção preventiva', cor: '#f47230'}, {nome: 'Manutenção corretiva', cor: '#00b894'}];
+  const $ = id => document.getElementById(id);
+  const n1 = v => v.toLocaleString('pt-BR', {maximumFractionDigits: 1});
+  const rs = v => v.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+  const um = (arr, nome) => arr.map(x => ({nome: x.nome, valores: [x.valor]}));
+  Graficos.colunas($('g-mes'), {categorias: G.meses, series: SERIES, dados: G.mensal, vazio: 'Nenhum gasto no período.'});
+  Graficos.barras($('g-litros'), {linhas: um(G.litros), series: [{nome: 'Litros', cor: AZUL}], formato: v => n1(v) + ' L', vazio: 'Nenhum abastecimento no período.'});
+  Graficos.barras($('g-km'), {linhas: um(G.km), series: [{nome: 'KM rodado', cor: AZUL}], formato: v => Math.round(v).toLocaleString('pt-BR') + ' km', vazio: 'Sem leituras de KM no período.'});
+  Graficos.barras($('g-veic'), {linhas: G.veiculos, series: SERIES, vazio: 'Nenhum gasto no período.'});
+  Graficos.barras($('g-sup'), {linhas: G.supervisores, series: SERIES, vazio: 'Nenhum gasto no período.'});
+  Graficos.barras($('g-ckm'), {linhas: um(G.custo_km), series: [{nome: 'Custo por km', cor: AZUL}], formato: rs, vazio: 'Sem km rodado registrado no período.'});
+  Graficos.barras($('g-cons'), {linhas: um(G.consumo), series: [{nome: 'Consumo médio', cor: AZUL}], formato: v => n1(v) + ' km/l',
+    vazio: 'São necessários 2 ou mais abastecimentos do veículo no período.'});
+  Graficos.linha($('g-preco'), {categorias: G.meses, valores: G.preco_mes, cor: AZUL, nome: 'Preço médio do litro', formato: rs,
+    vazio: 'Nenhum abastecimento no período.'});
+  Graficos.barras($('g-comb'), {linhas: G.combustiveis.map(x => ({nome: x.nome, valores: [x.valor], extra: n1(x.litros) + ' litros'})),
+    series: [{nome: 'Gasto', cor: AZUL}], vazio: 'Nenhum abastecimento no período.'});
+
+  // Tabela: ordenar clicando no título da coluna e buscar
+  const tab = $('tab-veic'), corpo = tab.tBodies[0];
+  tab.querySelectorAll('thead th').forEach((th, i) => th.addEventListener('click', () => {
+    const desc = th.dataset.ord !== 'desc';
+    tab.querySelectorAll('thead th').forEach(x => delete x.dataset.ord);
+    th.dataset.ord = desc ? 'desc' : 'asc';
+    const val = tr => { const td = tr.cells[i]; return td.dataset.v ?? td.textContent.trim(); };
+    const linhas = [...corpo.rows].filter(r => r.cells.length > 1);
+    linhas.sort((a, b) => {
+      const x = val(a), y = val(b);
+      const r = th.dataset.t === 'num' ? (+x) - (+y) : x.localeCompare(y, 'pt-BR', {numeric: true});
+      return desc ? -r : r;
+    });
+    linhas.forEach(r => corpo.appendChild(r));
+  }));
+  $('busca').addEventListener('input', e => {
+    const q = e.target.value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    [...corpo.rows].forEach(r => r.hidden = q && !r.textContent.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q));
+  });
+})();
+</script>
+{% endblock %}

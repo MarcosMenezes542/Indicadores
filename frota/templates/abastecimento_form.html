@@ -1,0 +1,54 @@
+{% extends 'base.html' %}{% block titulo %}Abastecimento{% endblock %}
+{% block conteudo %}
+<h1>⛽ {{ 'Abastecimento #' ~ ab.id if ab.id else 'Registrar abastecimento' }}</h1>
+<form method="post" class="card" id="form-abast">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<div class="campos">
+  <div class="campo"><label>Viatura (VTR) *</label><select name="veiculo_id" id="veiculo" required><option value="">— selecione —</option>
+    {% for v in veiculos %}<option value="{{ v.id }}" data-km="{{ v.km_atual }}" data-sup="{{ v.supervisor_id or '' }}" {{ 'selected' if ab.veiculo_id|string == v.id|string }}>{{ v.prefixo }} · {{ v.placa }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Data *</label><input type="date" name="data" required max="{{ agora_txt[6:10] }}-{{ agora_txt[3:5] }}-{{ agora_txt[0:2] }}" value="{{ ab.data or '' }}"></div>
+  <div class="campo"><label>KM do odômetro *</label><input name="km" id="km" inputmode="numeric" required value="{{ ab.km or '' }}" placeholder="Ex.: 45230"><div class="mut" id="km-ult"></div></div>
+  <div class="campo"><label>Combustível</label><select name="combustivel">{% for c in TIPOS_COMBUSTIVEL %}<option {{ 'selected' if ab.combustivel==c }}>{{ c }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Litros *</label><input name="litros" id="litros" inputmode="decimal" required value="{{ ('%.2f'|format(ab.litros|float)).replace('.', ',') if ab.litros else '' }}" placeholder="Ex.: 42,5"></div>
+  <div class="campo"><label>Valor total pago (R$) *</label><input name="valor_total" id="valor" inputmode="decimal" required value="{{ ('%.2f'|format(ab.valor_total|float)).replace('.', ',') if ab.valor_total else '' }}" placeholder="Ex.: 250,00"></div>
+  <div class="campo"><label>Posto</label><input name="posto" value="{{ ab.posto or '' }}" placeholder="Nome / local do posto"></div>
+  {% if user.perfil == 'admin' %}
+  <div class="campo"><label>Supervisor responsável</label><select name="supervisor_id" id="supervisor"><option value="">— o do veículo —</option>
+    {% for s in supervisores %}<option value="{{ s.id }}" {{ 'selected' if ab.supervisor_id|string == s.id|string }}>{{ s.nome }}</option>{% endfor %}</select></div>
+  {% endif %}
+</div>
+{% if user.perfil == 'admin' %}<div class="flash aviso" id="preco" style="display:none"></div>{% endif %}
+{% if pedir_confirma %}<label style="color:var(--er);display:block;margin-bottom:8px"><input type="checkbox" name="confirma_km" value="1"> Confirmo que o KM informado está correto</label>{% endif %}
+<label><input type="checkbox" name="tanque_cheio" value="1" {{ 'checked' if ab.tanque_cheio }}> Completou o tanque</label>
+<div class="campo" style="margin-top:10px"><label>Observações</label><textarea name="observacoes">{{ ab.observacoes or '' }}</textarea></div>
+<button class="btn">Salvar</button>
+<a class="btn sec" href="{{ url_for('abastecimentos') if user.perfil == 'admin' else url_for('inicio') }}">Voltar</a>
+</form>
+{% if ab.id %}
+<form method="post" onsubmit="return confirm('Excluir este abastecimento?')">
+<input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="excluir" value="1">
+<button class="btn verm peq">Excluir abastecimento</button></form>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const num = s => { s = String(s || '').replace(/[^\d,.]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); return parseFloat(s); };
+  const brl = n => n.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 3});
+  const vsel = document.getElementById('veiculo'), km = document.getElementById('km'), ult = document.getElementById('km-ult');
+  function veic() {
+    const o = vsel.selectedOptions[0];
+    ult.textContent = o && o.dataset.km ? 'Último KM registrado: ' + Number(o.dataset.km).toLocaleString('pt-BR') : '';
+  }
+  function preco() {
+    const l = num(document.getElementById('litros').value), v = num(document.getElementById('valor').value), box = document.getElementById('preco');
+    if (!box) return;
+    if (l > 0 && v > 0) { box.style.display = ''; box.textContent = 'Preço por litro: ' + brl(v / l); }
+    else box.style.display = 'none';
+  }
+  vsel.addEventListener('change', veic); veic();
+  document.getElementById('litros').addEventListener('input', preco);
+  document.getElementById('valor').addEventListener('input', preco); preco();
+})();
+</script>
+{% endblock %}

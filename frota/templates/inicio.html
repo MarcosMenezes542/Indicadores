@@ -3,6 +3,7 @@
 {% block conteudo %}
 <div class="acoes"><h1 style="margin:0;flex:1">Painel da frota</h1>
   <button class="btn sec" onclick="Alertas.verificar(true)">⚠️ Ver alertas</button>
+  <a class="btn sec" href="{{ url_for('abastecimento_novo') }}">⛽ Abastecimento</a>
   <a class="btn" href="{{ url_for('checklist_novo') }}">+ Novo check list</a></div>
 <div class="grid" style="margin-bottom:16px">
   <a class="kpi er" href="{{ url_for('manutencoes') }}"><div class="n">{{ alertas.qtd_vencidas }}</div><div class="l">Preventivas vencidas</div></a>
@@ -10,7 +11,8 @@
   <a class="kpi er" href="{{ url_for('manutencoes', tipo='Corretiva') }}"><div class="n">{{ alertas.qtd_corretivas }}</div><div class="l">Corretivas pendentes</div></a>
   <a class="kpi in" href="{{ url_for('veiculos') }}"><div class="n">{{ totais.veiculos }}</div><div class="l">Veículos ativos ({{ totais.em_manut }} em manutenção)</div></a>
   <a class="kpi ok" href="{{ url_for('checklists') }}"><div class="n">{{ totais.check_hoje }}</div><div class="l">Check lists hoje</div></a>
-  <a class="kpi in" href="{{ url_for('relatorios') }}"><div class="n">{{ totais.km_mes|km }}</div><div class="l">KM rodado no mês · {{ totais.custo_mes|moeda }} em manutenção</div></a>
+  <a class="kpi in" href="{{ url_for('relatorios') }}"><div class="n">{{ totais.km_mes|km }}</div><div class="l">KM rodado no mês</div></a>
+  {% if user.perfil == 'admin' %}<a class="kpi av" href="{{ url_for('gestao', p='mes') }}"><div class="n">{{ (totais.custo_mes + totais.comb_mes)|moeda }}</div><div class="l">Gasto no mês · {{ totais.comb_mes|moeda }} combustível</div></a>{% endif %}
 </div>
 
 <h2>Manutenções que precisam de atenção</h2>

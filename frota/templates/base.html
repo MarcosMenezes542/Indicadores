@@ -26,6 +26,8 @@
  'usuarios':'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
  'config':'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
  'senha':'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+ 'bomba':'<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10"/><path d="M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
+ 'cifrao':'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  'sair':'<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>'
 }[n]|safe }}</svg>
 {%- endmacro %}
@@ -41,11 +43,17 @@
     <div class="sec-tit">Operação</div>
     <a href="{{ url_for('inicio') }}" class="{{ 'ativo' if ep=='inicio' }}">{{ ico('inicio') }}<span>Início</span></a>
     <a href="{{ url_for('checklist_novo') }}" class="{{ 'ativo' if ep=='checklist_novo' }}">{{ ico('novo') }}<span>Novo check list</span></a>
+    <a href="{{ url_for('abastecimento_novo') }}" class="{{ 'ativo' if ep=='abastecimento_novo' }}">{{ ico('bomba') }}<span>Registrar abastecimento</span></a>
     <a href="{{ url_for('checklists') }}" class="{{ 'ativo' if ep in ('checklists','checklist_ver') }}">{{ ico('lista') }}<span>Check lists</span></a>
     {% if user.perfil in ('admin','supervisor') %}
     <div class="sec-tit">Frota</div>
     <a href="{{ url_for('veiculos') }}" class="{{ 'ativo' if ep.startswith('veiculo') }}">{{ ico('carro') }}<span>Veículos</span></a>
     <a href="{{ url_for('manutencoes') }}" class="{{ 'ativo' if ep.startswith('manutenc') }}">{{ ico('chave') }}<span>Manutenções</span> <span class="badge" id="badge-alertas" style="display:none"></span></a>
+    {% if user.perfil == 'admin' %}
+    <a href="{{ url_for('abastecimentos') }}" class="{{ 'ativo' if ep in ('abastecimentos','abastecimento_editar') }}">{{ ico('bomba') }}<span>Abastecimentos</span></a>
+    <div class="sec-tit">Gestão</div>
+    <a href="{{ url_for('gestao') }}" class="{{ 'ativo' if ep=='gestao' }}">{{ ico('cifrao') }}<span>Gestão de custos</span></a>
+    {% endif %}
     <a href="{{ url_for('relatorios') }}" class="{{ 'ativo' if ep=='relatorios' }}">{{ ico('grafico') }}<span>Relatórios / KM</span></a>
     {% endif %}
     {% if user.perfil == 'admin' %}

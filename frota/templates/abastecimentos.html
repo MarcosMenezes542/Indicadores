@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% block titulo %}Abastecimentos{% endblock %}
+{% block conteudo %}
+<div class="acoes"><h1 style="margin:0;flex:1">Abastecimentos</h1>
+<a class="btn" href="{{ url_for('abastecimento_novo') }}">+ Registrar abastecimento</a></div>
+<form class="filtros card">
+  <div><label>De</label><input type="date" name="de" value="{{ de }}"></div>
+  <div><label>Até</label><input type="date" name="ate" value="{{ ate }}"></div>
+  <div><label>Veículo</label><select name="veiculo"><option value="">Todos</option>
+    {% for v in veiculos %}<option value="{{ v.id }}" {{ 'selected' if a.get('veiculo')==v.id|string }}>{{ v.prefixo }} · {{ v.placa }}</option>{% endfor %}</select></div>
+  <div><label>Supervisor</label><select name="supervisor"><option value="">Todos</option>
+    {% for s in supervisores %}<option value="{{ s.id }}" {{ 'selected' if a.get('supervisor')==s.id|string }}>{{ s.nome }}</option>{% endfor %}</select></div>
+  <div><button class="btn">Filtrar</button></div>
+  <div><a class="btn sec" href="{{ url_for('relatorio_csv', tipo='abastecimentos', de=de, ate=ate) }}">Exportar (Excel)</a></div>
+</form>
+<div class="grid" style="margin-bottom:16px">
+  <div class="kpi in"><div class="n">{{ tot.valor|moeda }}</div><div class="l">Gasto com combustível</div></div>
+  <div class="kpi in"><div class="n">{{ '{:,.1f}'.format(tot.litros).replace(',', 'X').replace('.', ',').replace('X', '.') }} L</div><div class="l">Litros abastecidos</div></div>
+  <div class="kpi in"><div class="n">{{ tot.preco|moeda if tot.preco else '-' }}</div><div class="l">Preço médio do litro</div></div>
+  <div class="kpi in"><div class="n">{{ lista|length }}</div><div class="l">Abastecimentos</div></div>
+</div>
+<div class="tbl"><table>
+<tr><th>Data</th><th>Veículo</th><th class="esconde-cel">Supervisor</th><th class="num">KM</th><th class="num">Litros</th><th class="num">Valor</th><th class="num esconde-cel">R$/litro</th><th class="esconde-cel">Posto</th><th class="esconde-cel">Registrado por</th></tr>
+{% for x in lista %}<tr onclick="location='{{ url_for('abastecimento_editar', aid=x.id) }}'" style="cursor:pointer">
+<td>{{ x.data|dt }}</td><td><b>{{ x.prefixo }}</b> <span class="mut">{{ x.placa }}</span></td><td class="esconde-cel">{{ x.supervisor or '-' }}</td>
+<td class="num">{{ x.km|km }}</td><td class="num">{{ '%.2f'|format(x.litros)|replace('.', ',') }}</td><td class="num">{{ x.valor_total|moeda }}</td>
+<td class="num esconde-cel">{{ (x.valor_total / x.litros)|moeda }}</td><td class="esconde-cel">{{ x.posto or '' }}</td><td class="esconde-cel">{{ x.usuario or '' }}</td></tr>
+{% else %}<tr><td colspan="9" class="mut">Nenhum abastecimento no período.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

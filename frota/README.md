@@ -17,15 +17,18 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 | **Alertas (pop-up)** | Ao entrar no sistema (e a cada 5 min), supervisores/admin veem um pop-up com preventivas **vencidas**, **próximas** e **corretivas pendentes**. O vigilante recebe pop-up ao escolher uma VTR com pendência. |
 | **Manutenções** | Registro com oficina, custo, KM e status (Aberta / Em andamento / Concluída). Ao concluir uma preventiva, a contagem é reiniciada. |
 | **Relatórios** | KM rodado, custos preventiva/corretiva, custo por km — exporta CSV (abre no Excel). |
+| **Abastecimentos (celular)** | Supervisor e vigilante registram cada abastecimento pelo celular: VTR, data, KM, litros, valor pago, combustível e posto. Bloqueia KM menor que o anterior. |
+| **Supervisor responsável** | Cada veículo tem um supervisor responsável; os gastos de combustível e manutenção entram na conta dele. |
+| **Painel de gestão (só administrador)** | Gráficos e totais por mês, veículo e supervisor: gasto, litros, km rodado, custo por km, consumo (km/l) e preço médio do litro, com comparação ao período anterior, filtros e exportação para Excel. |
 | **Usuários e perfis** | Administrador, Supervisor e Vigilante. |
 | **Localização GPS** | Cada check list registra onde o celular estava (latitude/longitude e precisão), com mapa e link para o Google Maps. Pode ser opcional ou obrigatório (Configurações). |
 | **Uso em rua (4G)** | Rascunho do check list salvo no celular (não perde nada se o sinal cair), aviso de sem internet e fotos reduzidas automaticamente. |
 | **Backup** | Automático 1x por dia em `dados/backups` (mantém 60) e botão de backup manual. |
 
 ### Perfis
-- **Vigilante**: faz check list e vê apenas os próprios check lists.
-- **Supervisor**: tudo do vigilante + veículos, manutenções, alertas e relatórios.
-- **Administrador**: tudo + cadastro de veículos, planos preventivos, usuários e configurações.
+- **Vigilante**: faz check list e registra abastecimentos; vê apenas os próprios registros.
+- **Supervisor**: tudo do vigilante + veículos, manutenções, alertas e relatório de KM (sem valores em R$).
+- **Administrador**: tudo + painel de gestão com gráficos e valores, abastecimentos, cadastro de veículos, planos preventivos, usuários e configurações.
 
 ## Onde ficam os dados
 

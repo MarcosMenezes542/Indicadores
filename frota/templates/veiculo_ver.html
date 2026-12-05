@@ -3,10 +3,12 @@
 {% block conteudo %}
 <div class="acoes"><h1 style="margin:0;flex:1">{{ v.prefixo }} · {{ v.placa }}</h1>
 {% if user.perfil=='admin' %}<a class="btn sec" href="{{ url_for('veiculo_editar', vid=v.id) }}">Editar</a><a class="btn sec" href="{{ url_for('veiculo_planos', vid=v.id) }}">Planos preventivos</a>{% endif %}
+<a class="btn sec" href="{{ url_for('abastecimento_novo', veiculo=v.id) }}">+ Abastecimento</a>
 <a class="btn" href="{{ url_for('manutencao_nova', veiculo=v.id) }}">+ Manutenção</a></div>
 <div class="card campos">
   <div><label>Modelo</label>{{ v.marca or '' }} {{ v.modelo or '' }} {{ v.ano or '' }} {{ v.cor or '' }}</div>
   <div><label>KM atual</label><span style="font-size:22px;font-weight:700">{{ v.km_atual|km }}</span></div>
+  <div><label>Supervisor responsável</label>{{ v.supervisor or '—' }}</div>
   <div><label>Status</label><span class="tag {{ {'Ativo':'ok','Em manutenção':'av','Inativo':'ne'}[v.status] }}">{{ v.status }}</span></div>
   {% if v.observacoes %}<div><label>Observações</label>{{ v.observacoes }}</div>{% endif %}
 </div>
@@ -24,8 +26,8 @@
 </table></div>
 <h2>Manutenções</h2>
 <div class="tbl"><table>
-<tr><th>Abertura</th><th>Tipo</th><th>Descrição</th><th class="num">Custo</th><th>Status</th></tr>
-{% for m in manuts %}<tr onclick="location='{{ url_for('manutencao_editar', mid=m.id) }}'" style="cursor:pointer"><td>{{ m.data_abertura|dt }}</td><td>{{ m.tipo }}</td><td>{{ m.descricao|replace('\n',' ') }}</td><td class="num">{{ m.custo|moeda }}</td><td>{{ st_manut(m.status) }}</td></tr>
+<tr><th>Abertura</th><th>Tipo</th><th>Descrição</th>{% if user.perfil == 'admin' %}<th class="num">Custo</th>{% endif %}<th>Status</th></tr>
+{% for m in manuts %}<tr onclick="location='{{ url_for('manutencao_editar', mid=m.id) }}'" style="cursor:pointer"><td>{{ m.data_abertura|dt }}</td><td>{{ m.tipo }}</td><td>{{ m.descricao|replace('\n',' ') }}</td>{% if user.perfil == 'admin' %}<td class="num">{{ m.custo|moeda }}</td>{% endif %}<td>{{ st_manut(m.status) }}</td></tr>
 {% else %}<tr><td colspan="5" class="mut">Nenhuma manutenção registrada.</td></tr>{% endfor %}
 </table></div>
 <h2>Check lists</h2>
@@ -35,4 +37,14 @@
 <td>{% if c.qtd_problemas %}<span class="tag er">{{ c.qtd_problemas }} problema(s)</span>{% else %}<span class="tag ok">OK</span>{% endif %}</td></tr>
 {% else %}<tr><td colspan="5" class="mut">Nenhum check list.</td></tr>{% endfor %}
 </table></div>
+{% if user.perfil == 'admin' %}
+<h2>Abastecimentos</h2>
+<div class="tbl"><table>
+<tr><th>Data</th><th class="num">KM</th><th class="num">Litros</th><th class="num">Valor</th><th class="num esconde-cel">R$/litro</th><th class="esconde-cel">Posto</th></tr>
+{% for a in abast %}<tr onclick="location='{{ url_for('abastecimento_editar', aid=a.id) }}'" style="cursor:pointer"><td>{{ a.data|dt }}</td><td class="num">{{ a.km|km }}</td>
+<td class="num">{{ '%.2f'|format(a.litros)|replace('.', ',') }}</td><td class="num">{{ a.valor_total|moeda }}</td>
+<td class="num esconde-cel">{{ (a.valor_total / a.litros)|moeda }}</td><td class="esconde-cel">{{ a.posto or '' }}</td></tr>
+{% else %}<tr><td colspan="6" class="mut">Nenhum abastecimento registrado.</td></tr>{% endfor %}
+</table></div>
+{% endif %}
 {% endblock %}

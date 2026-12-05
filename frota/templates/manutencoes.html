@@ -28,12 +28,12 @@
   <div><button class="btn">Filtrar</button></div>
 </form>
 <div class="tbl"><table>
-<tr><th>#</th><th>Veículo</th><th>Tipo</th><th>Descrição</th><th class="esconde-cel">Abertura</th><th class="esconde-cel">Conclusão</th><th class="num">Custo</th><th>Status</th></tr>
+<tr><th>#</th><th>Veículo</th><th>Tipo</th><th>Descrição</th><th class="esconde-cel">Abertura</th><th class="esconde-cel">Conclusão</th>{% if user.perfil == 'admin' %}<th class="num">Custo</th>{% endif %}<th>Status</th></tr>
 {% for m in lista %}<tr onclick="location='{{ url_for('manutencao_editar', mid=m.id) }}'" style="cursor:pointer">
 <td class="mut">{{ m.id }}</td><td><b>{{ m.prefixo }}</b><br><span class="mut">{{ m.placa }}</span></td>
 <td><span class="tag {{ 'in' if m.tipo=='Preventiva' else 'av' }}">{{ m.tipo }}</span></td>
 <td>{{ m.descricao|replace('\n',' ') }}</td><td class="esconde-cel">{{ m.data_abertura|dt }}</td><td class="esconde-cel">{{ m.data_conclusao|dt }}</td>
-<td class="num">{{ m.custo|moeda }}</td><td>{{ st_manut(m.status) }}</td></tr>
+{% if user.perfil == 'admin' %}<td class="num">{{ m.custo|moeda }}</td>{% endif %}<td>{{ st_manut(m.status) }}</td></tr>
 {% else %}<tr><td colspan="8" class="mut">Nenhuma manutenção encontrada.</td></tr>{% endfor %}
 </table></div>
 {% endblock %}

@@ -24,7 +24,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "1.1.0"
+VERSAO = "1.2.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -127,6 +127,7 @@ PERFIS = {"admin": "Administrador", "supervisor": "Supervisor", "vigilante": "Vi
 STATUS_VEICULO = ["Ativo", "Em manutenção", "Inativo"]
 STATUS_MANUT = ["Aberta", "Em andamento", "Concluída", "Cancelada"]
 COMBUSTIVEL = ["Reserva", "1/4", "1/2", "3/4", "Cheio"]
+TIPOS_COMBUSTIVEL = ["Gasolina", "Etanol", "Diesel S10", "Diesel", "GNV"]
 STATUS_GPS = {
     "ok": "Localização registrada", "negado": "Usuário não permitiu a localização",
     "indisponivel": "GPS indisponível", "sem_https": "Acesso sem HTTPS (rede local)", "tempo": "GPS não respondeu a tempo",
@@ -258,6 +259,22 @@ CREATE TABLE IF NOT EXISTS config (
     chave TEXT PRIMARY KEY,
     valor TEXT
 );
+CREATE TABLE IF NOT EXISTS abastecimentos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    veiculo_id INTEGER NOT NULL REFERENCES veiculos(id),
+    usuario_id INTEGER REFERENCES usuarios(id),
+    supervisor_id INTEGER REFERENCES usuarios(id),
+    data TEXT NOT NULL,
+    km INTEGER,
+    litros REAL NOT NULL,
+    valor_total REAL NOT NULL,
+    combustivel TEXT,
+    posto TEXT,
+    tanque_cheio INTEGER NOT NULL DEFAULT 1,
+    observacoes TEXT,
+    criado_em TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS ix_abast_veic ON abastecimentos(veiculo_id, data);
 CREATE INDEX IF NOT EXISTS ix_check_veic ON checklists(veiculo_id, data_hora);
 CREATE INDEX IF NOT EXISTS ix_manut_veic ON manutencoes(veiculo_id, status);
 """
@@ -290,6 +307,10 @@ def init_db():
     for col, tipo in (("gps_lat", "REAL"), ("gps_lng", "REAL"), ("gps_precisao", "REAL"), ("gps_status", "TEXT")):
         if col not in cols:
             db.execute(f"ALTER TABLE checklists ADD COLUMN {col} {tipo}")
+    # Versão 1.2: supervisor responsável pelo veículo e pela manutenção
+    for tabela in ("veiculos", "manutencoes"):
+        if "supervisor_id" not in {r[1] for r in db.execute(f"PRAGMA table_info({tabela})")}:
+            db.execute(f"ALTER TABLE {tabela} ADD COLUMN supervisor_id INTEGER REFERENCES usuarios(id)")
     for k, v in CONFIG_PADRAO.items():
         db.execute("INSERT OR IGNORE INTO config (chave, valor) VALUES (?, ?)", (k, v))
     db.execute("UPDATE config SET valor = 'CMSeg' WHERE chave = 'empresa' AND valor = 'Minha Empresa'")
@@ -352,6 +373,20 @@ def ler_gps(f):
 
 def link_mapa(lat, lng):
     return f"https://www.google.com/maps?q={lat},{lng}" if lat is not None and lng is not None else ""
+
+
+def lista_supervisores(db, incluir_id=None):
+    """Usuários que podem ser responsáveis por veículos (supervisores e administradores ativos)."""
+    return db.execute("SELECT id, nome, perfil FROM usuarios WHERE (perfil IN ('supervisor','admin') AND ativo = 1)"
+                      " OR id = ? ORDER BY perfil = 'admin', nome", (incluir_id or 0,)).fetchall()
+
+
+def supervisor_valido(db, sid):
+    sid = to_int(sid)
+    if sid and db.execute("SELECT 1 FROM usuarios WHERE id = ? AND perfil IN ('supervisor','admin')",
+                          (sid,)).fetchone():
+        return sid
+    return None
 
 
 def atualizar_km(db, veiculo_id, km):
@@ -605,7 +640,10 @@ def inicio():
         meus = db.execute(
             "SELECT c.*, v.prefixo, v.placa FROM checklists c JOIN veiculos v ON v.id = c.veiculo_id "
             "WHERE c.usuario_id = ? ORDER BY c.data_hora DESC LIMIT 15", (g.user["id"],)).fetchall()
-        return render_template("inicio_vigilante.html", checklists=meus)
+        abast = db.execute(
+            "SELECT a.*, v.prefixo FROM abastecimentos a JOIN veiculos v ON v.id = a.veiculo_id "
+            "WHERE a.usuario_id = ? ORDER BY a.data DESC, a.id DESC LIMIT 5", (g.user["id"],)).fetchall()
+        return render_template("inicio_vigilante.html", checklists=meus, abast=abast)
 
     alertas = calcular_alertas()
     totais = {
@@ -619,6 +657,8 @@ def inicio():
     totais["custo_mes"] = db.execute(
         "SELECT COALESCE(SUM(custo),0) FROM manutencoes WHERE status='Concluída' AND data_conclusao >= ?",
         (ini_mes,)).fetchone()[0]
+    totais["comb_mes"] = db.execute("SELECT COALESCE(SUM(valor_total),0) FROM abastecimentos WHERE data >= ?",
+                                    (ini_mes,)).fetchone()[0]
     recentes = db.execute(
         "SELECT c.*, v.prefixo, v.placa, u.nome AS usuario FROM checklists c "
         "JOIN veiculos v ON v.id = c.veiculo_id JOIN usuarios u ON u.id = c.usuario_id "
@@ -640,7 +680,8 @@ def api_alertas():
 @login_required(*GESTAO)
 def veiculos():
     db = get_db()
-    lista = db.execute("SELECT * FROM veiculos ORDER BY status = 'Inativo', prefixo").fetchall()
+    lista = db.execute("SELECT v.*, s.nome AS supervisor FROM veiculos v LEFT JOIN usuarios s ON s.id = v.supervisor_id"
+                       " ORDER BY v.status = 'Inativo', v.prefixo").fetchall()
     alertas = calcular_alertas()
     por_veic = {}
     for a in alertas["preventivas"]:
@@ -664,6 +705,7 @@ def _form_veiculo():
         "km_atual": to_int(f.get("km_atual"), 0),
         "status": f.get("status") if f.get("status") in STATUS_VEICULO else "Ativo",
         "observacoes": f.get("observacoes", "").strip(),
+        "supervisor_id": supervisor_valido(get_db(), f.get("supervisor_id")),
     }
 
 
@@ -678,8 +720,8 @@ def veiculo_novo():
             db = get_db()
             try:
                 cur = db.execute(
-                    "INSERT INTO veiculos (prefixo, placa, marca, modelo, ano, cor, km_atual, status, observacoes)"
-                    " VALUES (:prefixo,:placa,:marca,:modelo,:ano,:cor,:km_atual,:status,:observacoes)", v)
+                    "INSERT INTO veiculos (prefixo, placa, marca, modelo, ano, cor, km_atual, status, observacoes, supervisor_id)"
+                    " VALUES (:prefixo,:placa,:marca,:modelo,:ano,:cor,:km_atual,:status,:observacoes,:supervisor_id)", v)
                 if request.form.get("planos_padrao"):
                     criar_planos_padrao(db, cur.lastrowid, v["km_atual"], hoje())
                 db.commit()
@@ -687,7 +729,8 @@ def veiculo_novo():
                 return redirect(url_for("veiculo_planos", vid=cur.lastrowid))
             except sqlite3.IntegrityError:
                 flash("Já existe um veículo com essa placa.", "erro")
-    return render_template("veiculo_form.html", v=v, novo=True, STATUS_VEICULO=STATUS_VEICULO)
+    return render_template("veiculo_form.html", v=v, novo=True, STATUS_VEICULO=STATUS_VEICULO,
+                           supervisores=lista_supervisores(get_db()))
 
 
 @app.route("/veiculos/<int:vid>/editar", methods=["GET", "POST"])
@@ -701,21 +744,26 @@ def veiculo_editar(vid):
         v["id"] = vid
         try:
             db.execute("UPDATE veiculos SET prefixo=:prefixo, placa=:placa, marca=:marca, modelo=:modelo, ano=:ano,"
-                       " cor=:cor, km_atual=:km_atual, status=:status, observacoes=:observacoes WHERE id=:id", v)
+                       " cor=:cor, km_atual=:km_atual, status=:status, observacoes=:observacoes, supervisor_id=:supervisor_id"
+                       " WHERE id=:id", v)
             db.commit()
             flash("Veículo atualizado.", "ok")
             return redirect(url_for("veiculo_ver", vid=vid))
         except sqlite3.IntegrityError:
             flash("Já existe um veículo com essa placa.", "erro")
-    return render_template("veiculo_form.html", v=v, novo=False, STATUS_VEICULO=STATUS_VEICULO)
+    return render_template("veiculo_form.html", v=v, novo=False, STATUS_VEICULO=STATUS_VEICULO,
+                           supervisores=lista_supervisores(db, v.get("supervisor_id")))
 
 
 @app.route("/veiculos/<int:vid>")
 @login_required(*GESTAO)
 def veiculo_ver(vid):
     db = get_db()
-    v = db.execute("SELECT * FROM veiculos WHERE id = ?", (vid,)).fetchone() or abort(404)
+    v = db.execute("SELECT v.*, s.nome AS supervisor FROM veiculos v LEFT JOIN usuarios s ON s.id = v.supervisor_id"
+                   " WHERE v.id = ?", (vid,)).fetchone() or abort(404)
     ant_km, ant_dias = cfg_int("antecedencia_km", 1000), cfg_int("antecedencia_dias", 15)
+    abast = db.execute("SELECT * FROM abastecimentos WHERE veiculo_id = ? ORDER BY data DESC, id DESC LIMIT 15",
+                       (vid,)).fetchall()
     planos = [{**dict(p), **situacao_plano(p, v["km_atual"], ant_km, ant_dias)} for p in db.execute(
         "SELECT * FROM planos_preventivos WHERE veiculo_id = ? AND ativo = 1 ORDER BY servico", (vid,))]
     checklists = db.execute(
@@ -723,7 +771,7 @@ def veiculo_ver(vid):
         "WHERE c.veiculo_id = ? ORDER BY c.data_hora DESC LIMIT 20", (vid,)).fetchall()
     manuts = db.execute("SELECT * FROM manutencoes WHERE veiculo_id = ? ORDER BY data_abertura DESC, id DESC LIMIT 30",
                         (vid,)).fetchall()
-    return render_template("veiculo_ver.html", v=v, planos=planos, checklists=checklists, manuts=manuts)
+    return render_template("veiculo_ver.html", v=v, planos=planos, checklists=checklists, manuts=manuts, abast=abast)
 
 
 @app.route("/veiculos/<int:vid>/planos", methods=["GET", "POST"])
@@ -936,15 +984,25 @@ def _salvar_manutencao(db, mid=None):
         flash("Descreva o serviço.", "erro")
         return None
     km = to_int(f.get("km"))
+    atual = db.execute("SELECT custo, supervisor_id FROM manutencoes WHERE id = ?", (mid or 0,)).fetchone()
+    if g.user["perfil"] == "admin":
+        custo = to_float(f.get("custo"))
+        sup = supervisor_valido(db, f.get("supervisor_id")) or v["supervisor_id"]
+    else:   # valores e responsável financeiro são definidos só pelo administrador
+        custo = atual["custo"] if atual else None
+        sup = (atual["supervisor_id"] if atual else None) or v["supervisor_id"]
+    if custo is not None and custo < 0:
+        flash("O custo não pode ser negativo.", "erro")
+        return None
     data_concl = f.get("data_conclusao") or (hoje() if status == "Concluída" else None)
     dados = (vid, tipo, descricao, f.get("data_abertura") or hoje(), data_concl if status == "Concluída" else None,
-             km, f.get("oficina", "").strip(), to_float(f.get("custo")), status, f.get("observacoes", "").strip())
+             km, f.get("oficina", "").strip(), custo, status, f.get("observacoes", "").strip(), sup)
     if mid:
         db.execute("UPDATE manutencoes SET veiculo_id=?, tipo=?, descricao=?, data_abertura=?, data_conclusao=?, km=?,"
-                   " oficina=?, custo=?, status=?, observacoes=? WHERE id = ?", (*dados, mid))
+                   " oficina=?, custo=?, status=?, observacoes=?, supervisor_id=? WHERE id = ?", (*dados, mid))
     else:
         mid = db.execute("INSERT INTO manutencoes (veiculo_id, tipo, descricao, data_abertura, data_conclusao, km, oficina,"
-                         " custo, status, observacoes, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                         " custo, status, observacoes, supervisor_id, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                          (*dados, g.user["id"])).lastrowid
     db.execute("DELETE FROM manutencao_planos WHERE manutencao_id = ?", (mid,))
     for pid in planos:
@@ -1010,7 +1068,338 @@ def _form_manut(m, sel):
             planos.setdefault(p["veiculo_id"], []).append(
                 {"id": p["id"], "servico": p["servico"], "situacao": s["situacao"]})
     return render_template("manutencao_form.html", m=m, sel=sel, veiculos=veics, planos=planos,
-                           STATUS_MANUT=STATUS_MANUT)
+                           STATUS_MANUT=STATUS_MANUT, supervisores=lista_supervisores(db, to_int(m.get("supervisor_id"))))
+
+
+# --------------------------------------------------------------------------- #
+# Abastecimentos
+# --------------------------------------------------------------------------- #
+SQL_ABAST = ("SELECT a.*, v.prefixo, v.placa, u.nome AS usuario, s.nome AS supervisor,"
+             " COALESCE(a.supervisor_id, v.supervisor_id) AS sup_id FROM abastecimentos a"
+             " JOIN veiculos v ON v.id = a.veiculo_id LEFT JOIN usuarios u ON u.id = a.usuario_id"
+             " LEFT JOIN usuarios s ON s.id = COALESCE(a.supervisor_id, v.supervisor_id)")
+
+
+@app.route("/abastecimentos")
+@login_required("admin")
+def abastecimentos():
+    db = get_db()
+    de, ate = _periodo()
+    a = request.args
+    sql, p = SQL_ABAST + " WHERE a.data BETWEEN ? AND ?", [de, ate]
+    if to_int(a.get("veiculo")):
+        sql += " AND a.veiculo_id = ?"
+        p.append(to_int(a.get("veiculo")))
+    if to_int(a.get("supervisor")):
+        sql += " AND COALESCE(a.supervisor_id, v.supervisor_id) = ?"
+        p.append(to_int(a.get("supervisor")))
+    lista = db.execute(sql + " ORDER BY a.data DESC, a.id DESC LIMIT 500", p).fetchall()
+    tot = {"valor": sum(x["valor_total"] for x in lista), "litros": sum(x["litros"] for x in lista)}
+    tot["preco"] = tot["valor"] / tot["litros"] if tot["litros"] else None
+    return render_template("abastecimentos.html", lista=lista, tot=tot, de=de, ate=ate, a=a,
+                           veiculos=db.execute("SELECT id, prefixo, placa FROM veiculos ORDER BY prefixo").fetchall(),
+                           supervisores=lista_supervisores(db))
+
+
+def _salvar_abastecimento(db, aid=None):
+    f = request.form
+    vid = to_int(f.get("veiculo_id"))
+    v = db.execute("SELECT * FROM veiculos WHERE id = ?", (vid,)).fetchone()
+    litros, valor, km = to_float(f.get("litros")), to_float(f.get("valor_total")), to_int(f.get("km"))
+    data_ab = f.get("data") or hoje()
+    erro = None
+    if not v:
+        erro = "Selecione o veículo."
+    elif not litros or litros <= 0 or litros > 2000:
+        erro = "Informe a quantidade de litros abastecida."
+    elif not valor or valor <= 0:
+        erro = "Informe o valor total pago."
+    elif km is None or km < 0:
+        erro = "Informe o KM do odômetro no momento do abastecimento."
+    elif data_ab > hoje():
+        erro = "A data do abastecimento não pode ser no futuro."
+    elif not (0.5 <= valor / litros <= 30):
+        erro = (f"O preço por litro ficou em {fmt_moeda(valor / litros)}. Confira os litros e o valor total "
+                "(use vírgula para os centavos, ex.: 250,00).")
+    if not erro:
+        anterior = db.execute("SELECT km, data FROM abastecimentos WHERE veiculo_id = ? AND km IS NOT NULL AND id != ?"
+                              " AND data <= ? ORDER BY data DESC, km DESC LIMIT 1", (vid, aid or 0, data_ab)).fetchone()
+        if anterior and km < anterior["km"]:
+            erro = (f"O KM informado ({fmt_km(km)}) é menor que o do abastecimento anterior da {v['prefixo']} "
+                    f"({fmt_km(anterior['km'])} em {fmt_dt(anterior['data'])}). Confira o odômetro.")
+        elif km - v["km_atual"] > 5000 and not f.get("confirma_km"):
+            erro = (f"O KM informado é {fmt_km(km - v['km_atual'])} km maior que o último registro da {v['prefixo']} "
+                    f"({fmt_km(v['km_atual'])}). Se estiver correto, marque a confirmação e salve novamente.")
+            g.pedir_confirma_km = True
+    if erro:
+        flash(erro, "erro")
+        return None
+    if g.user["perfil"] == "admin" and "supervisor_id" in f:
+        sup = supervisor_valido(db, f.get("supervisor_id")) or v["supervisor_id"]
+    else:
+        sup = v["supervisor_id"]
+    dados = (vid, sup, data_ab, km, litros, valor, f.get("combustivel") if f.get("combustivel") in TIPOS_COMBUSTIVEL
+             else None, f.get("posto", "").strip(), 1 if f.get("tanque_cheio") else 0, f.get("observacoes", "").strip())
+    if aid:
+        db.execute("UPDATE abastecimentos SET veiculo_id=?, supervisor_id=?, data=?, km=?, litros=?, valor_total=?,"
+                   " combustivel=?, posto=?, tanque_cheio=?, observacoes=? WHERE id = ?", (*dados, aid))
+    else:
+        aid = db.execute("INSERT INTO abastecimentos (veiculo_id, supervisor_id, data, km, litros, valor_total, combustivel,"
+                         " posto, tanque_cheio, observacoes, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                         (*dados, g.user["id"])).lastrowid
+    atualizar_km(db, vid, km)
+    db.commit()
+    return aid
+
+
+def _form_abast(ab):
+    db = get_db()
+    for k in ("litros", "valor_total"):   # mantém o que foi digitado ao reexibir o formulário
+        ab[k] = to_float(ab.get(k))
+    veics = db.execute("SELECT v.id, v.prefixo, v.placa, v.km_atual, v.supervisor_id FROM veiculos v"
+                       " WHERE v.status != 'Inativo' OR v.id = ? ORDER BY v.prefixo", (to_int(ab.get("veiculo_id")) or 0,)).fetchall()
+    return render_template("abastecimento_form.html", ab=ab, veiculos=veics, TIPOS_COMBUSTIVEL=TIPOS_COMBUSTIVEL,
+                           pedir_confirma=g.get("pedir_confirma_km", False),
+                           supervisores=lista_supervisores(db, to_int(ab.get("supervisor_id"))))
+
+
+@app.route("/abastecimentos/novo", methods=["GET", "POST"])
+@login_required()
+def abastecimento_novo():
+    db = get_db()
+    if request.method == "POST":
+        if _salvar_abastecimento(db):
+            flash("Abastecimento registrado.", "ok")
+            return redirect(url_for("abastecimentos" if g.user["perfil"] == "admin" else "inicio"))
+        return _form_abast(dict(request.form))
+    return _form_abast({"data": hoje(), "tanque_cheio": 1, "veiculo_id": to_int(request.args.get("veiculo"))})
+
+
+@app.route("/abastecimentos/<int:aid>", methods=["GET", "POST"])
+@login_required("admin")
+def abastecimento_editar(aid):
+    db = get_db()
+    ab = db.execute("SELECT * FROM abastecimentos WHERE id = ?", (aid,)).fetchone() or abort(404)
+    if request.method == "POST":
+        if request.form.get("excluir"):
+            db.execute("DELETE FROM abastecimentos WHERE id = ?", (aid,))
+            db.commit()
+            flash("Abastecimento excluído.", "ok")
+            return redirect(url_for("abastecimentos"))
+        if _salvar_abastecimento(db, aid):
+            flash("Abastecimento atualizado.", "ok")
+            return redirect(url_for("abastecimentos"))
+        return _form_abast({**dict(request.form), "id": aid})
+    return _form_abast(dict(ab))
+
+
+# --------------------------------------------------------------------------- #
+# Gestão de custos (gráficos)
+# --------------------------------------------------------------------------- #
+MESES_ABREV = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+PERIODOS_GESTAO = [("mes", "Este mês"), ("3m", "Últimos 3 meses"), ("6m", "Últimos 6 meses"),
+                   ("12m", "Últimos 12 meses"), ("ano", "Este ano")]
+
+
+def _inicio_meses_atras(n):
+    d = date.today().replace(day=1)
+    for _ in range(n - 1):
+        d = (d - timedelta(days=1)).replace(day=1)
+    return d.isoformat()
+
+
+def _periodo_gestao():
+    a = request.args
+    preset = a.get("p") or ("" if a.get("de") else "6m")
+    if preset == "mes":
+        de = _inicio_meses_atras(1)
+    elif preset in ("3m", "6m", "12m"):
+        de = _inicio_meses_atras(int(preset[:-1]))
+    elif preset == "ano":
+        de = date.today().replace(month=1, day=1).isoformat()
+    else:
+        de = a.get("de") or _inicio_meses_atras(6)
+    ate = hoje() if preset else (a.get("ate") or hoje())
+    if ate < de:
+        de, ate = ate, de
+    return preset, de, ate
+
+
+def dados_gestao(de, ate, veiculo_id=None, supervisor_id=None, combustivel=None, gasto=None):
+    """Consolida gastos (combustível e manutenção), litros e km rodado do período, já filtrados."""
+    db = get_db()
+    sup_nome = {u["id"]: u["nome"] for u in db.execute("SELECT id, nome FROM usuarios")}
+    veics = {v["id"]: v for v in db.execute("SELECT * FROM veiculos")}
+    SEM = "Sem supervisor"
+    com_comb, com_manut = gasto != "manutencao", gasto != "combustivel"
+
+    def aceita(vid, sid):
+        return (not veiculo_id or vid == veiculo_id) and (not supervisor_id or sid == supervisor_id)
+
+    meses, d = [], date.fromisoformat(de).replace(day=1)
+    fim = date.fromisoformat(ate)
+    while d <= fim:
+        meses.append(d.strftime("%Y-%m"))
+        d = (d + timedelta(days=32)).replace(day=1)
+    idx_mes = {m: i for i, m in enumerate(meses)}
+    por_mes = [[0.0, 0.0, 0.0] for _ in meses]          # combustível, preventiva, corretiva
+    litros_mes = [0.0 for _ in meses]
+    por_veic, por_sup, abast_veic, qtd_abast, qtd_manut = {}, {}, {}, {}, {}
+    por_comb = {}
+
+    def soma(alvo, chave, pos, valor):
+        alvo.setdefault(chave, [0.0, 0.0, 0.0])[pos] += valor
+
+    if com_comb:
+        for a in db.execute("SELECT a.*, COALESCE(a.supervisor_id, v.supervisor_id) AS sid FROM abastecimentos a"
+                            " JOIN veiculos v ON v.id = a.veiculo_id WHERE a.data BETWEEN ? AND ?", (de, ate)):
+            if not aceita(a["veiculo_id"], a["sid"]) or (combustivel and a["combustivel"] != combustivel):
+                continue
+            i = idx_mes.get(a["data"][:7])
+            if i is not None:
+                por_mes[i][0] += a["valor_total"]
+                litros_mes[i] += a["litros"]
+            soma(por_veic, a["veiculo_id"], 0, a["valor_total"])
+            soma(por_sup, a["sid"], 0, a["valor_total"])
+            c = por_comb.setdefault(a["combustivel"] or "Não informado", [0.0, 0.0])
+            c[0] += a["valor_total"]
+            c[1] += a["litros"]
+            abast_veic.setdefault(a["veiculo_id"], []).append((a["km"], a["litros"], a["data"], a["id"]))
+            qtd_abast[a["veiculo_id"]] = qtd_abast.get(a["veiculo_id"], 0) + 1
+
+    if com_manut and not combustivel:
+        for m in db.execute("SELECT m.*, COALESCE(m.supervisor_id, v.supervisor_id) AS sid FROM manutencoes m"
+                            " JOIN veiculos v ON v.id = m.veiculo_id WHERE m.status = 'Concluída' AND m.custo > 0"
+                            " AND m.data_conclusao BETWEEN ? AND ?", (de, ate)):
+            if not aceita(m["veiculo_id"], m["sid"]):
+                continue
+            pos = 1 if m["tipo"] == "Preventiva" else 2
+            i = idx_mes.get(m["data_conclusao"][:7])
+            if i is not None:
+                por_mes[i][pos] += m["custo"]
+            soma(por_veic, m["veiculo_id"], pos, m["custo"])
+            soma(por_sup, m["sid"], pos, m["custo"])
+            qtd_manut[m["veiculo_id"]] = qtd_manut.get(m["veiculo_id"], 0) + 1
+
+    km = {l["id"]: l for l in km_rodado_periodo(de, ate)}
+    linhas_veic = []
+    for vid, v in veics.items():
+        rod = km.get(vid, {}).get("rodado") or 0
+        val = por_veic.get(vid, [0.0, 0.0, 0.0])
+        if not aceita(vid, v["supervisor_id"]) and vid not in por_veic:
+            continue
+        if not rod and vid not in por_veic:
+            continue
+        litros = sum(x[1] for x in abast_veic.get(vid, []))
+        # Consumo: distância entre o 1º e o último abastecimento ÷ litros colocados depois do 1º
+        regs = sorted((x for x in abast_veic.get(vid, []) if x[0] is not None), key=lambda x: (x[0], x[2], x[3]))
+        consumo, dist_cons, lt_cons = None, 0, 0
+        if len(regs) >= 2 and regs[-1][0] > regs[0][0]:
+            lt_cons = sum(x[1] for x in regs[1:])
+            dist_cons = regs[-1][0] - regs[0][0]
+            consumo = dist_cons / lt_cons if lt_cons else None
+        total = sum(val)
+        linhas_veic.append({"id": vid, "nome": v["prefixo"], "placa": v["placa"], "modelo": v["modelo"] or "",
+                            "status": v["status"], "supervisor": sup_nome.get(v["supervisor_id"], SEM),
+                            "comb": val[0], "prev": val[1], "corr": val[2], "manut": val[1] + val[2], "total": total,
+                            "litros": litros, "abastecimentos": qtd_abast.get(vid, 0),
+                            "manutencoes": qtd_manut.get(vid, 0),
+                            "km_ini": km.get(vid, {}).get("km_ini"), "km_fim": km.get(vid, {}).get("km_fim"),
+                            "km": rod, "custo_km": total / rod if rod else None, "consumo": consumo,
+                            "_dist": dist_cons, "_lt": lt_cons,
+                            "preco_litro": val[0] / litros if litros else None})
+    linhas_veic.sort(key=lambda x: (-x["total"], -x["km"]))
+    linhas_sup = []
+    for sid, val in por_sup.items():
+        nveic = len({vid for vid, v in veics.items() if v["supervisor_id"] == sid}) if sid else None
+        linhas_sup.append({"id": sid, "nome": sup_nome.get(sid, SEM) if sid else SEM, "comb": val[0], "prev": val[1],
+                           "corr": val[2], "total": sum(val), "veiculos": nveic})
+    linhas_sup.sort(key=lambda x: -x["total"])
+    tot = {k: sum(x[k] for x in linhas_veic) for k in ("comb", "prev", "corr", "manut", "total", "litros", "km",
+                                                       "abastecimentos", "manutencoes")}
+    tot["custo_km"] = tot["total"] / tot["km"] if tot["km"] else None
+    tot["preco_litro"] = tot["comb"] / tot["litros"] if tot["litros"] else None
+    lt = sum(x["_lt"] for x in linhas_veic)
+    tot["consumo"] = sum(x["_dist"] for x in linhas_veic) / lt if lt else None
+    meses_rot = [f"{MESES_ABREV[int(m[5:]) - 1]}/{m[2:4]}" for m in meses]
+    r2 = lambda x: round(x, 2)
+    graficos = {
+        "meses": meses_rot,
+        "mensal": [[r2(x) for x in col] for col in por_mes],
+        "litros_mes": [r2(x) for x in litros_mes],
+        "preco_mes": [round(por_mes[i][0] / litros_mes[i], 3) if litros_mes[i] else None for i in range(len(meses))],
+        "veiculos": [{"nome": l["nome"], "valores": [r2(l["comb"]), r2(l["prev"]), r2(l["corr"])]}
+                     for l in linhas_veic if l["total"]],
+        "litros": sorted(({"nome": l["nome"], "valor": r2(l["litros"])} for l in linhas_veic if l["litros"]),
+                         key=lambda x: -x["valor"]),
+        "km": sorted(({"nome": l["nome"], "valor": l["km"]} for l in linhas_veic if l["km"]), key=lambda x: -x["valor"]),
+        "supervisores": [{"nome": l["nome"], "valores": [r2(l["comb"]), r2(l["prev"]), r2(l["corr"])]}
+                         for l in linhas_sup],
+        "custo_km": sorted(({"nome": l["nome"], "valor": r2(l["custo_km"])} for l in linhas_veic if l["custo_km"]),
+                           key=lambda x: -x["valor"]),
+        "consumo": sorted(({"nome": l["nome"], "valor": r2(l["consumo"])} for l in linhas_veic if l["consumo"]),
+                          key=lambda x: x["valor"]),
+        "combustiveis": sorted(({"nome": k, "valor": r2(v[0]), "litros": r2(v[1])} for k, v in por_comb.items()),
+                               key=lambda x: -x["valor"]),
+    }
+    return {"veiculos": linhas_veic, "supervisores": linhas_sup, "tot": tot, "graficos": graficos}
+
+
+def _filtros_gestao():
+    a = request.args
+    preset, de, ate = _periodo_gestao()
+    f = {"vid": to_int(a.get("veiculo")), "sid": to_int(a.get("supervisor")),
+         "comb": a.get("combustivel") if a.get("combustivel") in TIPOS_COMBUSTIVEL else None,
+         "gasto": a.get("gasto") if a.get("gasto") in ("combustivel", "manutencao") else None}
+    return preset, de, ate, f
+
+
+@app.route("/gestao")
+@login_required("admin")
+def gestao():
+    db = get_db()
+    preset, de, ate, f = _filtros_gestao()
+    d = dados_gestao(de, ate, f["vid"], f["sid"], f["comb"], f["gasto"])
+    # Comparação com o período anterior de mesma duração
+    d0, d1 = date.fromisoformat(de), date.fromisoformat(ate)
+    ant_ate = d0 - timedelta(days=1)
+    ant_de = ant_ate - (d1 - d0)
+    ant = dados_gestao(ant_de.isoformat(), ant_ate.isoformat(), f["vid"], f["sid"], f["comb"], f["gasto"])["tot"]
+
+    def var(k):
+        atual, antes = d["tot"].get(k), ant.get(k)
+        if not atual or not antes:
+            return None
+        return (atual - antes) / antes * 100
+    variacao = {k: var(k) for k in ("total", "comb", "manut", "litros", "km", "custo_km", "consumo", "preco_litro")}
+    return render_template("gestao.html", d=d, de=de, ate=ate, preset=preset, f=f, variacao=variacao,
+                           ant_de=ant_de.isoformat(), ant_ate=ant_ate.isoformat(),
+                           PERIODOS=PERIODOS_GESTAO, supervisores=lista_supervisores(db),
+                           TIPOS_COMBUSTIVEL=TIPOS_COMBUSTIVEL,
+                           veiculos=db.execute("SELECT id, prefixo, placa FROM veiculos ORDER BY prefixo").fetchall())
+
+
+@app.route("/gestao/csv")
+@login_required("admin")
+def gestao_csv():
+    preset, de, ate, f = _filtros_gestao()
+    d = dados_gestao(de, ate, f["vid"], f["sid"], f["comb"], f["gasto"])
+    out = io.StringIO()
+    w = csv.writer(out, delimiter=";")
+    br = lambda v, c=2: "" if v is None else f"{v:.{c}f}".replace(".", ",")
+    w.writerow(["Prefixo", "Placa", "Modelo", "Supervisor", "KM inicial", "KM final", "KM rodado", "Abastecimentos",
+                "Litros", "Combustível (R$)", "Preço médio litro", "Consumo km/l", "Manutenções", "Preventiva (R$)",
+                "Corretiva (R$)", "Total (R$)", "Custo por km"])
+    for l in d["veiculos"]:
+        w.writerow([l["nome"], l["placa"], l["modelo"], l["supervisor"], l["km_ini"] or "", l["km_fim"] or "", l["km"],
+                    l["abastecimentos"], br(l["litros"]), br(l["comb"]), br(l["preco_litro"], 3), br(l["consumo"]),
+                    l["manutencoes"], br(l["prev"]), br(l["corr"]), br(l["total"]), br(l["custo_km"])])
+    t = d["tot"]
+    w.writerow(["TOTAL", "", "", "", "", "", t["km"], t["abastecimentos"], br(t["litros"]), br(t["comb"]),
+                br(t["preco_litro"], 3), br(t["consumo"]), t["manutencoes"], br(t["prev"]), br(t["corr"]),
+                br(t["total"]), br(t["custo_km"])])
+    data = io.BytesIO(("﻿" + out.getvalue()).encode("utf-8"))
+    return send_file(data, mimetype="text/csv", as_attachment=True, download_name=f"painel_frota_{de}_a_{ate}.csv")
 
 
 # --------------------------------------------------------------------------- #
@@ -1021,7 +1410,8 @@ def km_rodado_periodo(de, ate):
     (ou a menor leitura do período, se não houver anterior)."""
     db = get_db()
     leituras = ("SELECT veiculo_id, km, substr(data_hora,1,10) AS d FROM checklists "
-                "UNION ALL SELECT veiculo_id, km, data_abertura AS d FROM manutencoes WHERE km IS NOT NULL")
+                "UNION ALL SELECT veiculo_id, km, data_abertura AS d FROM manutencoes WHERE km IS NOT NULL "
+                "UNION ALL SELECT veiculo_id, km, data AS d FROM abastecimentos WHERE km IS NOT NULL")
     res = []
     for v in db.execute("SELECT * FROM veiculos ORDER BY prefixo"):
         r = db.execute(f"SELECT MIN(km), MAX(km), COUNT(*) FROM ({leituras}) WHERE veiculo_id = ? AND d BETWEEN ? AND ?",
@@ -1039,11 +1429,14 @@ def km_rodado_periodo(de, ate):
             " COALESCE(SUM(CASE WHEN tipo='Corretiva' THEN custo END),0) FROM manutencoes"
             " WHERE veiculo_id = ? AND status = 'Concluída' AND data_conclusao BETWEEN ? AND ?",
             (v["id"], de, ate)).fetchone()
+        comb = db.execute("SELECT COALESCE(SUM(valor_total),0), COALESCE(SUM(litros),0) FROM abastecimentos"
+                          " WHERE veiculo_id = ? AND data BETWEEN ? AND ?", (v["id"], de, ate)).fetchone()
         rodado = max((fim or 0) - (ini or 0), 0)
+        total = custos[0] + custos[1] + comb[0]
         res.append({"id": v["id"], "prefixo": v["prefixo"], "placa": v["placa"], "modelo": v["modelo"],
                     "km_ini": ini, "km_fim": fim, "rodado": rodado, "checklists": nchk[0], "com_problema": nchk[1],
-                    "custo_prev": custos[0], "custo_corr": custos[1], "custo_total": custos[0] + custos[1],
-                    "custo_km": (custos[0] + custos[1]) / rodado if rodado else None})
+                    "custo_prev": custos[0], "custo_corr": custos[1], "custo_comb": comb[0], "litros": comb[1],
+                    "custo_total": total, "custo_km": total / rodado if rodado else None})
     return res
 
 
@@ -1059,7 +1452,8 @@ def relatorios():
     de, ate = _periodo()
     linhas = km_rodado_periodo(de, ate)
     tot = {k: sum((l[k] or 0) for l in linhas) for k in ("rodado", "checklists", "com_problema",
-                                                         "custo_prev", "custo_corr", "custo_total")}
+                                                         "custo_prev", "custo_corr", "custo_comb", "litros",
+                                                         "custo_total")}
     return render_template("relatorios.html", linhas=linhas, tot=tot, de=de, ate=ate)
 
 
@@ -1067,17 +1461,24 @@ def relatorios():
 @login_required(*GESTAO)
 def relatorio_csv(tipo):
     de, ate = _periodo()
+    admin = g.user["perfil"] == "admin"   # valores (R$) só aparecem para o administrador
+    if tipo == "abastecimentos" and not admin:
+        abort(403)
     db = get_db()
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
     if tipo == "km":
-        w.writerow(["Prefixo", "Placa", "Modelo", "KM inicial", "KM final", "KM rodado", "Check lists",
-                    "Check lists c/ problema", "Custo preventiva", "Custo corretiva", "Custo total", "Custo por km"])
+        cab = ["Prefixo", "Placa", "Modelo", "KM inicial", "KM final", "KM rodado", "Check lists",
+                    "Check lists c/ problema", "Custo preventiva", "Custo corretiva", "Combustível", "Litros",
+                    "Custo total", "Custo por km"]
+        w.writerow(cab if admin else cab[:8])
         for l in km_rodado_periodo(de, ate):
-            w.writerow([l["prefixo"], l["placa"], l["modelo"], l["km_ini"], l["km_fim"], l["rodado"], l["checklists"],
+            linha = ([l["prefixo"], l["placa"], l["modelo"], l["km_ini"], l["km_fim"], l["rodado"], l["checklists"],
                         l["com_problema"], f"{l['custo_prev']:.2f}".replace(".", ","),
-                        f"{l['custo_corr']:.2f}".replace(".", ","), f"{l['custo_total']:.2f}".replace(".", ","),
+                        f"{l['custo_corr']:.2f}".replace(".", ","), f"{l['custo_comb']:.2f}".replace(".", ","),
+                        f"{l['litros']:.2f}".replace(".", ","), f"{l['custo_total']:.2f}".replace(".", ","),
                         f"{l['custo_km']:.2f}".replace(".", ",") if l["custo_km"] else ""])
+            w.writerow(linha if admin else linha[:8])
     elif tipo == "checklists":
         w.writerow(["ID", "Data/hora", "Tipo", "Prefixo", "Placa", "Responsável", "KM", "Combustível",
                     "Problemas", "Itens com problema", "Observações", "Latitude", "Longitude",
@@ -1093,14 +1494,25 @@ def relatorio_csv(tipo):
                         link_mapa(c["gps_lat"], c["gps_lng"]) or STATUS_GPS.get(c["gps_status"], "")])
     elif tipo == "manutencoes":
         w.writerow(["ID", "Prefixo", "Placa", "Tipo", "Descrição", "Abertura", "Conclusão", "KM", "Oficina",
-                    "Custo", "Status"])
+                    "Custo", "Status", "Supervisor responsável"])
         for m in db.execute(
-                "SELECT m.*, v.prefixo, v.placa FROM manutencoes m JOIN veiculos v ON v.id=m.veiculo_id"
+                "SELECT m.*, v.prefixo, v.placa, s.nome AS supervisor FROM manutencoes m JOIN veiculos v ON v.id=m.veiculo_id"
+                " LEFT JOIN usuarios s ON s.id = COALESCE(m.supervisor_id, v.supervisor_id)"
                 " WHERE m.data_abertura BETWEEN ? AND ? OR m.data_conclusao BETWEEN ? AND ? ORDER BY m.data_abertura",
                 (de, ate, de, ate)):
             w.writerow([m["id"], m["prefixo"], m["placa"], m["tipo"], m["descricao"].replace("\n", " "),
                         fmt_dt(m["data_abertura"]), fmt_dt(m["data_conclusao"]), m["km"] or "", m["oficina"] or "",
-                        f"{m['custo']:.2f}".replace(".", ",") if m["custo"] else "", m["status"]])
+                        (f"{m['custo']:.2f}".replace(".", ",") if m["custo"] else "") if admin else "-", m["status"],
+                        m["supervisor"] or ""])
+    elif tipo == "abastecimentos":
+        w.writerow(["ID", "Data", "Prefixo", "Placa", "Supervisor responsável", "Registrado por", "KM", "Combustível",
+                    "Litros", "Valor total", "Preço por litro", "Posto", "Tanque cheio", "Observações"])
+        for a in db.execute(SQL_ABAST + " WHERE a.data BETWEEN ? AND ? ORDER BY a.data, a.id", (de, ate)):
+            w.writerow([a["id"], fmt_dt(a["data"]), a["prefixo"], a["placa"], a["supervisor"] or "", a["usuario"] or "",
+                        a["km"] or "", a["combustivel"] or "", f"{a['litros']:.2f}".replace(".", ","),
+                        f"{a['valor_total']:.2f}".replace(".", ","),
+                        f"{a['valor_total'] / a['litros']:.3f}".replace(".", ",") if a["litros"] else "",
+                        a["posto"] or "", "Sim" if a["tanque_cheio"] else "Não", a["observacoes"] or ""])
     else:
         abort(404)
     data = io.BytesIO(("\ufeff" + out.getvalue()).encode("utf-8"))  # BOM para abrir certo no Excel
