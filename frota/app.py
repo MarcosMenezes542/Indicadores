@@ -27,7 +27,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "1.7.1"
+VERSAO = "1.8.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -791,6 +791,8 @@ def minha_senha():
 @app.route("/")
 @login_required()
 def inicio():
+    if pode("valores"):   # quem vê valores usa o Painel como tela inicial (evita duas telas de resumo)
+        return redirect(url_for("painel"))
     db = get_db()
     if not pode("ver_equipe"):
         meus = db.execute(

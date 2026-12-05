@@ -1,0 +1,5 @@
+{% set ep = request.endpoint or '' %}{% if pode('relatorios') and ver_valores %}
+<nav class="abas">
+  {% if pode('relatorios') %}<a href="{{ url_for('relatorios') }}" class="{{ 'ativo' if ep=='relatorios' }}">KM rodado e exportações</a>{% endif %}
+  {% if ver_valores %}<a href="{{ url_for('gestao') }}" class="{{ 'ativo' if ep=='gestao' }}">Custos detalhados (por supervisor e combustível)</a>{% endif %}
+</nav>{% endif %}

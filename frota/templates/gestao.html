@@ -1,10 +1,12 @@
-{% extends 'base.html' %}{% block titulo %}Painel de gestão{% endblock %}
+{% extends 'base.html' %}{% block titulo %}Custos detalhados{% endblock %}
 {% macro num(v, casas=1) %}{{ ('{:,.%df}'|format(casas)).format(v).replace(',', 'X').replace('.', ',').replace('X', '.') }}{% endmacro %}
 {% macro delta(k, sobe_bom=False) %}{% set p = variacao.get(k) %}{% if p is not none %}{% set bom = (p >= 0) == sobe_bom %}
 <div class="gr-delta {{ 'bom' if bom else 'ruim' }}" title="Comparado a {{ ant_de|dt }} – {{ ant_ate|dt }}">{{ '▲' if p >= 0 else '▼' }} {{ num(p|abs) }}% <span>vs período anterior</span></div>
 {% else %}<div class="gr-delta neutro"><span>sem base de comparação</span></div>{% endif %}{% endmacro %}
 {% block conteudo %}
-<div class="acoes gr-topo"><div style="flex:1;min-width:220px"><h1 style="margin:0">Painel de gestão da frota</h1>
+<h1>Relatórios</h1>
+{% include '_abas_relatorios.html' %}
+<div class="acoes gr-topo"><div style="flex:1;min-width:220px"><h2 style="margin:0">Custos detalhados</h2>
 <div class="mut">{{ de|dt }} a {{ ate|dt }}{% for v in veiculos if v.id == f.vid %} · {{ v.prefixo }}{% endfor %}{% for s in supervisores if s.id == f.sid %} · {{ s.nome }}{% endfor %}{% if f.comb %} · {{ f.comb }}{% endif %}{% if f.gasto %} · só {{ 'combustível' if f.gasto == 'combustivel' else 'manutenção' }}{% endif %}</div></div>
 <a class="btn sec" href="{{ url_for('gestao_csv', **request.args) }}">⬇ Exportar (Excel)</a>
 {% if pode('imprimir') %}<button class="btn sec" type="button" onclick="print()">🖨 Imprimir</button>{% endif %}</div>

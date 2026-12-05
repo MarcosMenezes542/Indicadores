@@ -1,6 +1,7 @@
 {% extends 'base.html' %}{% block titulo %}Relatórios{% endblock %}
 {% block conteudo %}
-<h1>Relatório de KM rodado{{ ' e custos' if ver_valores }}</h1>
+<h1>Relatórios</h1>
+{% include '_abas_relatorios.html' %}
 <form class="filtros card">
   <div><label>De</label><input type="date" name="de" value="{{ de }}"></div>
   <div><label>Até</label><input type="date" name="ate" value="{{ ate }}"></div>

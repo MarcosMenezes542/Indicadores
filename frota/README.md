@@ -19,11 +19,22 @@ Supervisores e vigilantes acessam pelo **navegador do celular**, sem instalar na
 | **Relatórios** | KM rodado, custos preventiva/corretiva, custo por km — exporta CSV (abre no Excel). |
 | **Abastecimentos (celular)** | Supervisor e vigilante registram cada abastecimento pelo celular: VTR, data, KM, litros, preço do litro (o valor total é calculado automaticamente), combustível e posto. Bloqueia KM menor que o anterior. |
 | **Supervisor responsável** | Cada veículo tem um supervisor responsável; os gastos de combustível e manutenção entram na conta dele. |
-| **Painel de gestão (só administrador)** | Gráficos e totais por mês, veículo e supervisor: gasto, litros, km rodado, custo por km, consumo (km/l) e preço médio do litro, com comparação ao período anterior, filtros e exportação para Excel. |
+| **Relatórios → Custos detalhados (só administrador)** | Gráficos e totais por mês, veículo e supervisor: gasto, litros, km rodado, custo por km, consumo (km/l) e preço médio do litro, com comparação ao período anterior, filtros e exportação para Excel. |
 | **Cadastros (administrador)** | Aba única com: **usuários** (perfil, matrícula, telefone, senha, ativar/desativar), **perfis de acesso** (o que supervisor e vigilante podem fazer: abastecimentos, acesso pelo computador, ver valores), **veículos**, **tipos de manutenção** (preventivos com intervalo em km/dias e corretivos, com opção de aplicar à frota toda), **oficinas e postos**, **tipos de combustível** e **itens do check list**. |
 | **Localização GPS** | Cada check list registra onde o celular estava (latitude/longitude e precisão), com mapa e link para o Google Maps. Pode ser opcional ou obrigatório (Configurações). |
 | **Uso em rua (4G)** | Rascunho do check list salvo no celular (não perde nada se o sinal cair), aviso de sem internet e fotos reduzidas automaticamente. |
 | **Backup** | Automático 1x por dia em `dados/backups` (mantém 60) e botão de backup manual. |
+
+### Menu lateral (sem itens repetidos)
+
+| Quem | Menu |
+|---|---|
+| Administrador (e perfis que veem valores) | **Painel** (tela inicial) · Frota: Veículos, Check lists, Manutenções, Abastecimentos · Gestão: Relatórios (abas *KM rodado e exportações* e *Custos detalhados*) · Cadastros e configurações |
+| Supervisor | Início · Operação: Novo check list, Registrar abastecimento, Check lists · Frota: Veículos, Manutenções · Relatórios |
+| Vigilante | Início · Novo check list · Registrar abastecimento · Meus check lists |
+
+Novo check list e novo abastecimento, para o administrador, ficam nos botões "+ Novo" das listas.
+Configurações e backup ficam em *Cadastros e configurações*, na aba ⚙.
 
 ### Painel (primeiro item do menu lateral)
 
