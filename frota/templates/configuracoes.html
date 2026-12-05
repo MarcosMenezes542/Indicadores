@@ -70,6 +70,35 @@ Ideal para levar uma cópia para <b>fora da empresa</b> (cofre, outra unidade).<
 {% if exportado[0] %}<p class="mut" style="margin-bottom:0">Última exportação: <b>{{ exportado[0]|dt }}</b> para <code>{{ exportado[1] }}</code></p>{% endif %}
 </div>
 
+<div class="bk-exportar bk-migrar" id="migrar">
+<h3 style="margin-top:0">🚚 Levar o sistema para outra máquina</h3>
+<p class="mut" style="margin-top:0">Gera <b>um único arquivo</b> (<code>CMSeg-Frota-Instalador-com-dados-….exe</code>) com o sistema e <b>todos os dados</b>:
+veículos, check lists, fotos, manutenções, abastecimentos, usuários e senhas. Na máquina nova é só executar esse arquivo:
+ele instala o sistema e pede a senha abaixo para restaurar os dados.</p>
+{% if migracao_ok %}
+{% if discos %}<div class="bk-discos">{% for d in discos %}
+  <button type="button" class="bk-disco" onclick="document.getElementById('mig-pasta').value='{{ d.raiz|replace('\\','\\\\') }}'">
+    <b>{{ d.raiz }}</b> {{ d.nome }}<small>{{ d.tipo }} · {{ d.livre_gb|string|replace('.', ',') }} GB livres</small></button>{% endfor %}</div>{% endif %}
+<form method="post" action="{{ url_for('backup_instalador') }}" class="bk-form" autocomplete="off"
+      onsubmit="if(this.senha.value!==this.senha2.value){alert('A confirmação da senha não confere.');return false}var b=this.querySelector('button');b.disabled=true;b.textContent='Gerando… aguarde';">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="campo" style="flex:1 1 260px"><label>Salvar em (pendrive ou HD externo)</label><input name="destino" id="mig-pasta" required placeholder="Ex.: E:\"></div>
+  <div class="campo" style="flex:1 1 170px"><label>Senha dos dados (mín. 8)</label><input type="password" name="senha" minlength="8" required autocomplete="new-password"></div>
+  <div class="campo" style="flex:1 1 170px"><label>Repita a senha</label><input type="password" name="senha2" minlength="8" required autocomplete="new-password"></div>
+  <button class="btn">🚚 Gerar instalador com os dados</button>
+</form>
+<ul class="mut" style="margin:10px 0 0;padding-left:18px">
+  <li>Os dados vão <b>criptografados</b>: sem a senha ninguém consegue abri-los. <b>Anote a senha</b> — sem ela os dados não podem ser restaurados.</li>
+  <li>O arquivo leva os dados <b>deste momento</b>. Depois de gerar, não faça mais lançamentos nesta máquina.</li>
+  <li>Na máquina nova, depois: <i>Configurar acesso pelos celulares</i> e configurar a cópia extra do backup.</li>
+</ul>
+{% if migrado[0] %}<p class="mut" style="margin-bottom:0">Último gerado: <b>{{ migrado[0]|dt }}</b> em <code>{{ migrado[1] }}</code></p>{% endif %}
+{% else %}
+<p style="margin-bottom:0"><b>Disponível após atualizar esta máquina:</b> execute o instalador da versão 2.2.4 (ou mais nova) por cima da atual
+— os dados são mantidos — e volte a esta tela.</p>
+{% endif %}
+</div>
+
 <details style="margin-top:10px"><summary><b>Como restaurar um backup</b></summary>
 <ol>
   <li>Pare o sistema: Menu Iniciar → CMSeg Frota → <i>Parar o sistema</i>.</li>

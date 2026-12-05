@@ -124,6 +124,27 @@ Function AbrirSistema
   ${EndIf}
 FunctionEnd
 
+; Coloca "1" na pilha se este .exe tiver o pacote de dados no fim (marca CMSEGFROTADADOS1)
+Function TemPacoteDados
+  Push $0
+  Push $2
+  StrCpy $2 "0"
+  ClearErrors
+  FileOpen $0 "$EXEPATH" r
+  ${IfNot} ${Errors}
+    FileSeek $0 -16 END
+    FileRead $0 $1 16
+    FileClose $0
+    ${If} $1 == "CMSEGFROTADADOS1"
+      StrCpy $2 "1"
+    ${EndIf}
+  ${EndIf}
+  StrCpy $1 $2
+  Pop $2
+  Pop $0
+  Push $1
+FunctionEnd
+
 Function ConfigurarCelulares
   ${DisableX64FSRedirection}
   Exec '${PS} -File "$INSTDIR\instalador\celulares.ps1"'
@@ -164,6 +185,7 @@ Section "CMSeg Frota" SecPrincipal
   RMDir /r "$INSTDIR\wheels"
   SetOutPath "$INSTDIR"
   File "..\app.py"
+  File "..\migracao.py"
   File "..\requirements.txt"
   SetOverwrite off
   File "..\configuracao.txt"
@@ -179,6 +201,10 @@ Section "CMSeg Frota" SecPrincipal
   File "build\wheels\*.whl"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
+  ; Guarda uma cópia deste instalador: o sistema a usa para gerar o "instalador com os dados" (levar para outra máquina)
+  ${If} "$EXEPATH" != "$INSTDIR\CMSeg-Frota-Setup.exe"
+    CopyFiles /SILENT "$EXEPATH" "$INSTDIR\CMSeg-Frota-Setup.exe"
+  ${EndIf}
 
   DetailPrint "Configurando o sistema (pode levar alguns minutos)..."
   nsExec::ExecToLog '${PS} -File "$INSTDIR\instalador\configurar.ps1" -Destino "$INSTDIR"'
@@ -190,6 +216,16 @@ Nenhum dado foi apagado. Veja as mensagens na janela de instalação$\r$\n\
 e o registro em $TEMP\cmseg_frota_instalacao.log$\r$\n$\r$\n\
 Depois de corrigir (ex.: conectar à internet), execute o instalador novamente." /SD IDOK
     Abort "Instalação não concluída."
+  ${EndIf}
+
+  ; Instalador com os dados (gerado pelo sistema em outra máquina): restaura os dados, pedindo a senha
+  Call TemPacoteDados
+  Pop $1
+  ${If} $1 == "1"
+    DetailPrint "Este instalador traz dados de outra máquina: restaurando (informe a senha na janela que abriu)..."
+    ${DisableX64FSRedirection}
+    ExecWait '${PS} -File "$INSTDIR\instalador\importar_dados.ps1" -Pacote "$EXEPATH" -Destino "$INSTDIR"'
+    ${EnableX64FSRedirection}
   ${EndIf}
 
   DetailPrint "Criando atalhos..."
@@ -246,6 +282,8 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\.venv"
   RMDir /r "$INSTDIR\__pycache__"
   Delete "$INSTDIR\app.py"
+  Delete "$INSTDIR\migracao.py"
+  Delete "$INSTDIR\CMSeg-Frota-Setup.exe"
   Delete "$INSTDIR\requirements.txt"
   Delete "$INSTDIR\LINKS-DE-ACESSO.txt"
   Delete "$INSTDIR\Desinstalar.exe"

@@ -208,6 +208,17 @@ Em **Veículos → Planos preventivos**, ajuste para cada VTR os intervalos e qu
 
 Configurações do servidor (pasta dos dados, pasta dos backups, porta) ficam no arquivo **`configuracao.txt`** — basta tirar o `#` da linha desejada e reiniciar o sistema.
 
+## Levar o sistema para outra máquina (instalador com os dados)
+Em *Cadastros e configurações → ⚙ Configurações e backup → 🚚 Levar o sistema para outra máquina*, o administrador
+escolhe o pendrive/HD externo e define uma senha. O sistema gera **um único arquivo**
+`CMSeg-Frota-Instalador-com-dados-AAAAMMDD_HHMM.exe` = instalador + dados (banco, fotos, usuários e senhas)
+**criptografados com AES-256** (chave derivada da senha com scrypt). Na máquina nova, basta executar esse arquivo:
+ele instala o sistema e abre uma janela pedindo a senha para restaurar os dados (5 tentativas).
+- Se a máquina nova já tiver cadastros, eles são guardados em `dados-anterior-AAAAMMDD_HHMMSS` (nada é apagado).
+- O destino da cópia extra de backup é zerado (cada máquina tem seus discos): configure-o de novo.
+- Requer a versão 2.2.4+ instalada na máquina de origem (o instalador guarda uma cópia de si em `C:\CMSegFrota`).
+- O arquivo leva os dados do momento em que foi gerado: depois disso, não lance mais nada na máquina antiga.
+
 ## Notebook como servidor (tampa fechada)
 O instalador ajusta a energia do Windows para o sistema continuar acessível pelos celulares **mesmo com a tampa fechada**,
 na tomada ou na bateria: fechar a tampa = *Nada a fazer*, sem suspensão/hibernação por tempo parado, placa de rede sem

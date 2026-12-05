@@ -27,7 +27,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "2.2.3"
+VERSAO = "2.2.4"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -2589,7 +2589,9 @@ def configuracoes():
     return render_template("configuracoes.html", c={k: cfg(k) for k in CONFIG_PADRAO}, backups=backups,
                            db_path=DB_PATH, backup_dir=BACKUP_DIR, upload_dir=UPLOAD_DIR, bk=situacao_backup(),
                            discos=discos_disponiveis(), pasta_extra=PASTA_EXTRA, manter=MANTER_BACKUPS,
-                           exportado=(cfg("backup_exportado_em"), cfg("backup_exportado_para")))
+                           exportado=(cfg("backup_exportado_em"), cfg("backup_exportado_para")),
+                           migracao_ok=os.path.isfile(INSTALADOR_BASE),
+                           migrado=(cfg("migracao_gerado_em"), cfg("migracao_gerado_para")))
 
 
 @app.route("/backup/destino", methods=["POST"])
@@ -2798,8 +2800,8 @@ def backup_exportar():
     try:
         necessario = _tamanho_pasta(BACKUP_DIR)
         if shutil.disk_usage(pasta).free < necessario + 50 * 1024 * 1024:
-            flash(f"Espaço insuficiente em {pasta}: são necessários cerca de "
-                  f"{necessario / 1024 ** 2:,.0f} MB.".replace(",", "."), "erro")
+            mb = f"{necessario / 1024 ** 2:,.0f}".replace(",", ".")
+            flash(f"Espaço insuficiente em {pasta}: são necessários cerca de {mb} MB.", "erro")
             return volta
     except OSError:
         pass
@@ -2832,6 +2834,64 @@ def backup_exportar():
     _set_cfg_raw(backup_exportado_em=agora(), backup_exportado_para=alvo)
     flash(f"Exportação concluída: {len(bancos)} backups e {qtd_fotos} fotos copiados para {alvo}. "
           "Agora você pode remover o pendrive/HD com segurança (use “Ejetar” no Windows).", "ok")
+    return volta
+
+
+INSTALADOR_BASE = os.path.join(BASE_DIR, "CMSeg-Frota-Setup.exe")  # cópia guardada pelo próprio instalador
+
+
+@app.route("/backup/instalador", methods=["POST"])
+@login_required("admin")
+def backup_instalador():
+    """Gera um único arquivo: instalador + dados (banco, fotos, usuários) criptografados com senha."""
+    import socket
+    import migracao
+    volta = redirect(url_for("configuracoes") + "#migrar")
+    pasta = request.form.get("destino", "").strip().strip('"')
+    senha, senha2 = request.form.get("senha", ""), request.form.get("senha2", "")
+    if not os.path.isfile(INSTALADOR_BASE):
+        flash("Para gerar o instalador com os dados, instale primeiro a versão 2.2.4 (ou mais nova) nesta máquina, "
+              "por cima da atual.", "erro")
+        return volta
+    if len(senha) < 8:
+        flash("Defina uma senha com pelo menos 8 caracteres.", "erro")
+        return volta
+    if senha != senha2:
+        flash("A confirmação da senha não confere.", "erro")
+        return volta
+    if len(pasta) == 2 and pasta[1] == ":":
+        pasta += "\\"
+    if pasta and os.path.abspath(pasta).rstrip("\\/").lower().startswith(os.path.abspath(DATA_DIR).lower()):
+        flash("Escolha um local fora da pasta de dados do sistema (pendrive ou HD externo).", "erro")
+        return volta
+    erro = _testar_pasta(pasta)
+    if erro:
+        flash(erro, "erro")
+        return volta
+    try:
+        necessario = _tamanho_pasta(UPLOAD_DIR) + os.path.getsize(DB_PATH) + os.path.getsize(INSTALADOR_BASE)
+        if shutil.disk_usage(pasta).free < necessario + 50 * 1024 * 1024:
+            mb = f"{necessario / 1024 ** 2:,.0f}".replace(",", ".")
+            flash(f"Espaço insuficiente em {pasta}: são necessários cerca de {mb} MB.", "erro")
+            return volta
+    except OSError:
+        pass
+    saida = os.path.join(pasta, f"CMSeg-Frota-Instalador-com-dados-{datetime.now():%Y%m%d_%H%M}.exe")
+    meta = {"gerado_em": datetime.now().strftime("%d/%m/%Y %H:%M"), "origem": socket.gethostname(),
+            "versao": VERSAO, "gerado_por": g.user["nome"]}
+    try:
+        with _backup_lock:
+            meta = migracao.gerar(INSTALADOR_BASE, saida, DB_PATH, UPLOAD_DIR,
+                                  [os.path.join(DATA_DIR, "secret.key")], senha, meta)
+    except Exception as e:  # noqa: BLE001
+        flash(f"Não foi possível gerar o instalador com os dados: {e}", "erro")
+        return volta
+    _set_cfg_raw(migracao_gerado_em=agora(), migracao_gerado_para=saida)
+    tam = os.path.getsize(saida) / 1024 ** 2
+    tam_txt = f"{tam:,.0f}".replace(",", ".")
+    flash(f"Instalador com os dados gerado: {saida} ({tam_txt} MB) — {meta.get('veiculos', 0)} veículos, "
+          f"{meta.get('usuarios', 0)} usuários, {meta.get('checklists', 0)} check lists e {meta.get('fotos', 0)} fotos. "
+          "Leve-o para a máquina nova e execute; a senha será pedida lá.", "ok")
     return volta
 
 
