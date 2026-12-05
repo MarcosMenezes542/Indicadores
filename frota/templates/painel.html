@@ -3,7 +3,7 @@
 {% block conteudo %}
 {% set k = d.kpis %}
 <div class="acoes gr-topo"><div style="flex:1;min-width:220px"><h1 style="margin:0">Painel</h1>
-<div class="mut">{{ mes_txt|capitalize if mes_txt else 'Últimos 12 meses' }} ({{ d.de|dt }} a {{ d.ate|dt }}){% for v in veiculos if v.id == vid %} · {{ v.prefixo }}{% endfor %}{% if tipo %} · {{ tipo[2:] if tipo.startswith('s:') else 'Manutenção ' ~ tipo|lower }}{% endif %}</div></div>
+<div class="mut">{{ mes_txt|capitalize if mes_txt else 'Últimos 12 meses' }} ({{ d.de|dt }} a {{ d.ate|dt }}){% for v in veiculos if v.id == vid %} · {{ v.prefixo }}{% endfor %}</div></div>
 {% if pode('imprimir') %}<button class="btn sec" type="button" onclick="print()">🖨 Imprimir</button>{% endif %}</div>
 
 <form class="card gr-filtros" id="filtros">
@@ -11,14 +11,9 @@
     {% for v in veiculos %}<option value="{{ v.id }}" {{ 'selected' if vid == v.id }}>{{ v.prefixo }} · {{ v.placa }}</option>{% endfor %}</select></div>
   <div><label>Mês</label><select name="mes" onchange="this.form.submit()"><option value="">Últimos 12 meses</option>
     {% for m, nome in meses %}<option value="{{ m }}" {{ 'selected' if mes == m }}>{{ nome }}</option>{% endfor %}</select></div>
-  <div><label>Tipo de manutenção</label><select name="tipo" onchange="this.form.submit()"><option value="">Todos</option>
-    <option value="Preventiva" {{ 'selected' if tipo == 'Preventiva' }}>Preventivas</option>
-    <option value="Corretiva" {{ 'selected' if tipo == 'Corretiva' }}>Corretivas</option>
-    {% if servicos %}<optgroup label="Tipo de serviço">{% for s in servicos %}<option value="s:{{ s }}" {{ 'selected' if tipo == 's:' ~ s }}>{{ s }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
   <div class="gr-botoes"><noscript><button class="btn">Aplicar</button></noscript>
-    {% if vid or mes or tipo %}<a class="btn sec" href="{{ url_for('painel') }}">Limpar filtros</a>{% endif %}</div>
+    {% if vid or mes %}<a class="btn sec" href="{{ url_for('painel') }}">Limpar filtros</a>{% endif %}</div>
 </form>
-{% if not d.com_comb %}<div class="flash aviso">Filtro de tipo de manutenção ativo: os gastos mostram só essa manutenção (combustível não entra).</div>{% endif %}
 
 <h2 class="pn-tit">Indicadores</h2>
 <div class="gr-kpis pn-kpis">

@@ -251,3 +251,11 @@ html[data-tema=escuro] .acesso-qr{background:#fff}
 html[data-tema=escuro] .lateral-tema .ico-sol,html[data-tema=escuro] .lateral-tema .t-sol{display:inline}
 html[data-tema=escuro] .lateral-tema .ico-lua,html[data-tema=escuro] .lateral-tema .t-lua{display:none}
 .gr-kpi.destaque .n{white-space:nowrap}@media(min-width:760px){.gr-kpis .gr-kpi.destaque{grid-column:span 2}}
+/* ===== Solicitações de manutenção ===== */
+.sol-item{border-left:4px solid var(--marca)}
+.sol-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.sol-placa{font-size:18px;letter-spacing:.03em}
+.sol-dados{margin-bottom:6px}.sol-dados label,.sol-motivo label{font-size:12px;color:var(--mut);margin-bottom:2px}
+.sol-motivo{background:var(--suave);border-radius:10px;padding:8px 12px;margin:6px 0 10px;white-space:pre-wrap}
+.sol-resp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sol-resp input{flex:1 1 260px;width:auto}
+.so-cel{display:none}@media(max-width:700px){.so-cel{display:table-row}}

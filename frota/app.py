@@ -27,7 +27,7 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
-VERSAO = "1.9.1"
+VERSAO = "2.0.0"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -140,6 +140,8 @@ PERMISSOES = [
     # (chave, nome, descrição, grupo)
     ("checklist", "Fazer check list da VTR", "Check list de saída/retorno com fotos e GPS.", "Operação"),
     ("abastecer", "Registrar abastecimentos", "Lançar abastecimentos (litros, valor, KM).", "Operação"),
+    ("solicitar_manutencao", "Solicitar manutenção", "Pedir manutenção de uma VTR (placa, KM, tipo e motivo).",
+     "Operação"),
     ("computador", "Acessar pelo computador ou tablet", "Se desmarcado, o perfil só entra pelo celular.", "Operação"),
     ("ver_equipe", "Ver registros de toda a equipe",
      "Painel da frota e check lists de todos. Sem isso, a pessoa vê apenas os próprios registros.", "Gestão"),
@@ -163,10 +165,10 @@ PERFIS_SISTEMA = {
     "vigilante": ("Vigilante", "Faz check lists e abastecimentos pelo celular."),
 }
 PERMISSOES_PADRAO = {
-    "supervisor": {"checklist": "1", "abastecer": "1", "computador": "0", "ver_equipe": "1", "alertas": "1",
+    "supervisor": {"checklist": "1", "abastecer": "1", "solicitar_manutencao": "1", "computador": "0", "ver_equipe": "1", "alertas": "1",
                    "veiculos": "1", "veiculos_editar": "0", "manutencoes": "1", "relatorios": "1", "valores": "0",
                    "responsavel": "1"},
-    "vigilante": {"checklist": "1", "abastecer": "1", "computador": "0"},
+    "vigilante": {"checklist": "1", "abastecer": "1", "computador": "0", "solicitar_manutencao": "1"},
 }
 STATUS_GPS = {
     "ok": "Localização registrada", "negado": "Usuário não permitiu a localização",
@@ -340,6 +342,20 @@ CREATE TABLE IF NOT EXISTS perfil_permissoes (
     permissao TEXT NOT NULL,
     PRIMARY KEY (perfil, permissao)
 );
+CREATE TABLE IF NOT EXISTS solicitacoes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    veiculo_id INTEGER NOT NULL REFERENCES veiculos(id) ON DELETE CASCADE,
+    usuario_id INTEGER REFERENCES usuarios(id),
+    data_hora TEXT NOT NULL,
+    km INTEGER NOT NULL,
+    tipo_servico TEXT NOT NULL,
+    motivo TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Pendente',
+    resposta TEXT,
+    manutencao_id INTEGER REFERENCES manutencoes(id) ON DELETE SET NULL,
+    respondido_por INTEGER REFERENCES usuarios(id),
+    respondido_em TEXT
+);
 CREATE TABLE IF NOT EXISTS fornecedores (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nome TEXT NOT NULL,
@@ -418,6 +434,12 @@ def init_db():
             for perm, padrao in PERMISSOES_PADRAO.get(chave, {}).items():
                 if conf.get(f"perm_{chave}_{perm}", padrao) == "1":
                     db.execute("INSERT INTO perfil_permissoes (perfil, permissao) VALUES (?,?)", (chave, perm))
+    if not db.execute("SELECT 1 FROM config WHERE chave = 'mig_solicitar_manutencao'").fetchone():
+        for pf in ("vigilante", "supervisor"):
+            if db.execute("SELECT 1 FROM perfis WHERE chave = ?", (pf,)).fetchone() and not db.execute(
+                    "SELECT 1 FROM perfil_permissoes WHERE perfil = ? AND permissao = 'solicitar_manutencao'", (pf,)).fetchone():
+                db.execute("INSERT INTO perfil_permissoes (perfil, permissao) VALUES (?, 'solicitar_manutencao')", (pf,))
+        db.execute("INSERT INTO config (chave, valor) VALUES ('mig_solicitar_manutencao', '1')")
     if not db.execute("SELECT 1 FROM usuarios LIMIT 1").fetchone():
         db.execute(
             "INSERT INTO usuarios (nome, login, senha_hash, perfil, trocar_senha) VALUES (?,?,?,?,1)",
@@ -828,7 +850,13 @@ def inicio():
 @login_required()
 def api_alertas():
     vid = to_int(request.args.get("veiculo"))
-    return jsonify(calcular_alertas(vid))
+    d = calcular_alertas(vid)
+    d["solicitacoes"] = [dict(r) for r in get_db().execute(
+        "SELECT s.id, s.km, s.tipo_servico, s.motivo, s.data_hora, v.prefixo, v.placa, u.nome AS usuario FROM solicitacoes s"
+        " JOIN veiculos v ON v.id = s.veiculo_id LEFT JOIN usuarios u ON u.id = s.usuario_id"
+        " WHERE s.status = 'Pendente' ORDER BY s.data_hora")] if pode("manutencoes") else []
+    d["qtd_solicitacoes"] = len(d["solicitacoes"])
+    return jsonify(d)
 
 
 # --------------------------------------------------------------------------- #
@@ -1162,13 +1190,15 @@ def usuario_excluir(uid):
     qtd = sum(db.execute(sql, (uid,)).fetchone()[0] for sql in (
         "SELECT COUNT(*) FROM checklists WHERE usuario_id = ?",
         "SELECT COUNT(*) FROM abastecimentos WHERE usuario_id = ?",
-        "SELECT COUNT(*) FROM manutencoes WHERE usuario_id = ?"))
+        "SELECT COUNT(*) FROM manutencoes WHERE usuario_id = ?",
+        "SELECT COUNT(*) FROM solicitacoes WHERE usuario_id = ?"))
     if qtd:
         flash(f"{u['nome']} tem {qtd} registro(s) no sistema (check lists, abastecimentos ou manutenções) e não pode "
               "ser excluído, para não perder o histórico. Desmarque \"Usuário ativo\" para bloquear o acesso.", "erro")
         return redirect(url_for("usuario_editar", uid=uid))
     for tabela in ("veiculos", "manutencoes", "abastecimentos"):
         db.execute(f"UPDATE {tabela} SET supervisor_id = NULL WHERE supervisor_id = ?", (uid,))
+    db.execute("UPDATE solicitacoes SET respondido_por = NULL WHERE respondido_por = ?", (uid,))
     db.execute("DELETE FROM usuarios WHERE id = ?", (uid,))
     db.commit()
     flash(f"Usuário {u['nome']} excluído.", "ok")
@@ -1206,7 +1236,8 @@ def manutencoes():
         p.append(a["veiculo"])
     lista = db.execute(sql + " ORDER BY m.status = 'Concluída', m.data_abertura DESC, m.id DESC LIMIT 300", p).fetchall()
     veics = db.execute("SELECT id, prefixo, placa FROM veiculos ORDER BY prefixo").fetchall()
-    return render_template("manutencoes.html", lista=lista, veiculos=veics, a=a, status=status,
+    pend = db.execute(SQL_SOLIC + " WHERE s.status = 'Pendente' ORDER BY s.data_hora").fetchall()
+    return render_template("manutencoes.html", lista=lista, veiculos=veics, a=a, status=status, solicitacoes=pend,
                            STATUS_MANUT=STATUS_MANUT, alertas=calcular_alertas())
 
 
@@ -1328,6 +1359,111 @@ def _form_manut(m, sel):
     return render_template("manutencao_form.html", m=m, sel=sel, veiculos=veics, planos=planos,
                            tipos_serv=tipos_serv, oficinas=oficinas,
                            STATUS_MANUT=STATUS_MANUT, supervisores=lista_supervisores(db, to_int(m.get("supervisor_id"))))
+
+
+# --------------------------------------------------------------------------- #
+# Solicitações de manutenção (vigilante / supervisor pedem; quem cuida das manutenções aprova)
+# --------------------------------------------------------------------------- #
+SQL_SOLIC = ("SELECT s.*, v.prefixo, v.placa, v.modelo, v.km_atual, u.nome AS usuario, r.nome AS respondido_por_nome"
+             " FROM solicitacoes s JOIN veiculos v ON v.id = s.veiculo_id LEFT JOIN usuarios u ON u.id = s.usuario_id"
+             " LEFT JOIN usuarios r ON r.id = s.respondido_por")
+
+
+@app.route("/solicitacoes/nova", methods=["GET", "POST"])
+@login_required()
+@requer("solicitar_manutencao")
+def solicitacao_nova():
+    db = get_db()
+    tipos = [r[0] for r in db.execute("SELECT nome FROM tipos_manutencao WHERE ativo = 1 ORDER BY nome")]
+    sol = {}
+    if request.method == "POST":
+        f = request.form
+        sol = dict(f)
+        vid, km = to_int(f.get("veiculo_id")), to_int(f.get("km"))
+        tipo = f.get("tipo_servico", "").strip()
+        if tipo == "Outro":
+            tipo = "Outro: " + f.get("tipo_outro", "").strip() if f.get("tipo_outro", "").strip() else ""
+        motivo = f.get("motivo", "").strip()
+        v = db.execute("SELECT * FROM veiculos WHERE id = ? AND status != 'Inativo'", (vid,)).fetchone()
+        erro = None
+        if not v:
+            erro = "Selecione a placa do veículo."
+        elif km is None or km < 0:
+            erro = "Informe o KM atual do veículo."
+        elif km < v["km_atual"]:
+            erro = (f"O KM informado ({fmt_km(km)}) é menor que o último registrado para a placa {v['placa']} "
+                    f"({fmt_km(v['km_atual'])}). Confira o odômetro.")
+        elif km - v["km_atual"] > 5000 and not f.get("confirma_km"):
+            erro = (f"O KM informado é {fmt_km(km - v['km_atual'])} km maior que o último registro da placa "
+                    f"{v['placa']}. Se estiver correto, marque a confirmação e envie novamente.")
+            g.pedir_confirma_km = True
+        elif not tipo or (not tipo.startswith("Outro: ") and tipo not in tipos):
+            erro = "Escolha o tipo de manutenção desejada (ou descreva em \"Outro\")."
+        elif len(motivo) < 5:
+            erro = "Explique o motivo da solicitação (o que está acontecendo com o veículo)."
+        if erro:
+            flash(erro, "erro")
+        else:
+            db.execute("INSERT INTO solicitacoes (veiculo_id, usuario_id, data_hora, km, tipo_servico, motivo)"
+                       " VALUES (?,?,?,?,?,?)", (vid, g.user["id"], agora(), km, tipo, motivo))
+            atualizar_km(db, vid, km)
+            db.commit()
+            flash(f"Solicitação enviada para a placa {v['placa']}. Acompanhe a resposta abaixo.", "ok")
+            return redirect(url_for("solicitacao_nova"))
+    veics = db.execute("SELECT id, prefixo, placa, km_atual FROM veiculos WHERE status != 'Inativo' ORDER BY placa").fetchall()
+    minhas = db.execute(SQL_SOLIC + " WHERE s.usuario_id = ? ORDER BY s.data_hora DESC LIMIT 20", (g.user["id"],)).fetchall()
+    return render_template("solicitacao_form.html", sol=sol, veiculos=veics, tipos=tipos, minhas=minhas,
+                           pedir_confirma=g.get("pedir_confirma_km", False))
+
+
+@app.route("/solicitacoes")
+@login_required()
+@requer("manutencoes")
+def solicitacoes():
+    st = request.args.get("status", "Pendente")
+    sql, p = SQL_SOLIC, []
+    if st in ("Pendente", "Aprovada", "Recusada"):
+        sql += " WHERE s.status = ?"
+        p.append(st)
+    lista = get_db().execute(sql + " ORDER BY s.data_hora DESC LIMIT 300", p).fetchall()
+    return render_template("solicitacoes.html", lista=lista, st=st)
+
+
+@app.route("/solicitacoes/<int:sid>/responder", methods=["POST"])
+@login_required()
+@requer("manutencoes")
+def solicitacao_responder(sid):
+    db = get_db()
+    s = db.execute(SQL_SOLIC + " WHERE s.id = ?", (sid,)).fetchone() or abort(404)
+    if s["status"] != "Pendente":
+        flash("Esta solicitação já foi respondida.", "aviso")
+        return redirect(request.referrer or url_for("solicitacoes"))
+    resposta = request.form.get("resposta", "").strip()
+    if request.form.get("acao") == "recusar":
+        if not resposta:
+            flash("Informe o motivo da recusa (o solicitante verá esta resposta).", "erro")
+            return redirect(request.referrer or url_for("solicitacoes"))
+        db.execute("UPDATE solicitacoes SET status = 'Recusada', resposta = ?, respondido_por = ?, respondido_em = ?"
+                   " WHERE id = ?", (resposta, g.user["id"], agora(), sid))
+        db.commit()
+        flash(f"Solicitação #{sid} recusada.", "ok")
+        return redirect(request.referrer or url_for("solicitacoes"))
+    # Aprovar: abre uma ordem de manutenção com os dados da solicitação
+    tipo_serv = s["tipo_servico"]
+    cat = db.execute("SELECT categoria FROM tipos_manutencao WHERE nome = ?", (tipo_serv,)).fetchone()
+    tipo = "Preventiva" if cat and cat[0] == "Preventiva" else "Corretiva"
+    v = db.execute("SELECT supervisor_id FROM veiculos WHERE id = ?", (s["veiculo_id"],)).fetchone()
+    obs = f"Solicitada por {s['usuario'] or '-'} em {fmt_dt(s['data_hora'])} (KM {fmt_km(s['km'])}).\nMotivo: {s['motivo']}"
+    mid = db.execute("INSERT INTO manutencoes (veiculo_id, tipo, descricao, data_abertura, km, status, observacoes,"
+                     " supervisor_id, tipo_servico, usuario_id) VALUES (?,?,?,?,?,'Aberta',?,?,?,?)",
+                     (s["veiculo_id"], tipo, tipo_serv.replace("Outro: ", "") + " — " + s["motivo"][:200], hoje(),
+                      s["km"], obs, v["supervisor_id"] if v else None,
+                      None if tipo_serv.startswith("Outro: ") else tipo_serv, s["usuario_id"])).lastrowid
+    db.execute("UPDATE solicitacoes SET status = 'Aprovada', resposta = ?, manutencao_id = ?, respondido_por = ?,"
+               " respondido_em = ? WHERE id = ?", (resposta or None, mid, g.user["id"], agora(), sid))
+    db.commit()
+    flash(f"Solicitação aprovada: manutenção #{mid} aberta. Complete oficina, custo e situação quando tiver.", "ok")
+    return redirect(url_for("manutencao_editar", mid=mid))
 
 
 # --------------------------------------------------------------------------- #
@@ -1813,10 +1949,7 @@ def painel():
     a = request.args
     mes = a.get("mes") if re.fullmatch(r"\d{4}-\d{2}", a.get("mes") or "") else None
     vid = to_int(a.get("veiculo"))
-    servicos = [r[0] for r in db.execute("SELECT nome FROM tipos_manutencao ORDER BY nome")]
-    tipo = a.get("tipo") or ""
-    if tipo not in ("Preventiva", "Corretiva") and not (tipo.startswith("s:") and tipo[2:] in servicos):
-        tipo = ""
+    tipo = ""
     # Meses disponíveis: do primeiro registro até hoje (no máximo 36)
     meses, d = [], date.today().replace(day=1)
     primeiro = db.execute("SELECT MIN(d) FROM (SELECT MIN(data) AS d FROM abastecimentos UNION ALL "
@@ -1826,7 +1959,7 @@ def painel():
         meses.append((d.strftime("%Y-%m"), _rotulo_mes(d.strftime("%Y-%m"), True).capitalize()))
         d = (d - timedelta(days=1)).replace(day=1)
     d_ = dados_painel(mes, vid, tipo)
-    return render_template("painel.html", d=d_, mes=mes, vid=vid, tipo=tipo, meses=meses, servicos=servicos,
+    return render_template("painel.html", d=d_, mes=mes, vid=vid, tipo=tipo, meses=meses,
                            mes_txt=_rotulo_mes(mes, True) if mes else None,
                            veiculos=db.execute("SELECT id, prefixo, placa FROM veiculos ORDER BY prefixo").fetchall())
 

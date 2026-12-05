@@ -5,6 +5,13 @@
 <a class="btn sec" href="{{ url_for('manutencao_nova', tipo='Corretiva') }}">+ Corretiva</a>
 <a class="btn" href="{{ url_for('manutencao_nova', tipo='Preventiva') }}">+ Preventiva</a></div>
 
+{% if solicitacoes %}
+<div class="acoes" style="margin-top:8px"><h2 style="margin:0;flex:1">🔔 Solicitações de manutenção pendentes ({{ solicitacoes|length }})</h2>
+<a class="btn sec peq" href="{{ url_for('solicitacoes', status='todas') }}">Histórico de solicitações</a></div>
+{% with itens = solicitacoes %}{% include '_solicitacoes_tabela.html' %}{% endwith %}
+{% else %}<p class="mut" style="margin-top:0">Nenhuma solicitação de manutenção pendente · <a href="{{ url_for('solicitacoes', status='todas') }}">histórico de solicitações</a></p>
+{% endif %}
+
 {% if alertas.preventivas %}
 <h2>Preventivas vencidas / próximas</h2>
 <div class="tbl"><table>

@@ -1,0 +1,27 @@
+{# Lista de solicitações com Aprovar / Recusar. Espera: itens (linhas de SQL_SOLIC) #}
+<div class="sol-lista">
+{% for s in itens %}
+<div class="card sol-item">
+  <div class="sol-cab"><div><b class="sol-placa">{{ s.placa }}</b> <span class="mut">{{ s.prefixo }}{{ ' · ' ~ s.modelo if s.modelo }}</span></div>
+    <div>{% if s.status == 'Pendente' %}<span class="tag av">Pendente</span>{% elif s.status == 'Aprovada' %}<span class="tag ok">Aprovada</span>{% else %}<span class="tag er">Recusada</span>{% endif %}</div></div>
+  <div class="campos sol-dados">
+    <div><label>Tipo de manutenção</label>{{ s.tipo_servico }}</div>
+    <div><label>KM informado</label>{{ s.km|km }} km</div>
+    <div><label>Solicitado por</label>{{ s.usuario or '-' }}</div>
+    <div><label>Data</label>{{ s.data_hora|dt }}</div>
+  </div>
+  <div class="sol-motivo"><label>Motivo</label>{{ s.motivo }}</div>
+  {% if s.status == 'Pendente' %}
+  <form method="post" action="{{ url_for('solicitacao_responder', sid=s.id) }}" class="sol-resp">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <input name="resposta" placeholder="Resposta para o solicitante (obrigatória para recusar)">
+    <button class="btn" name="acao" value="aprovar">✔ Aprovar e abrir manutenção</button>
+    <button class="btn sec" name="acao" value="recusar">✖ Recusar</button>
+  </form>
+  {% else %}
+  <div class="mut sol-resposta">{{ 'Aprovada' if s.status == 'Aprovada' else 'Recusada' }} por {{ s.respondido_por_nome or '-' }} em {{ s.respondido_em|dt }}{% if s.resposta %} — “{{ s.resposta }}”{% endif %}
+    {% if s.manutencao_id %} · <a href="{{ url_for('manutencao_editar', mid=s.manutencao_id) }}">ver manutenção #{{ s.manutencao_id }}</a>{% endif %}</div>
+  {% endif %}
+</div>
+{% endfor %}
+</div>

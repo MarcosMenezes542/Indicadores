@@ -42,8 +42,16 @@ Visão geral com **indicadores** (gasto total, combustível, manutenção, KM ro
 veículos, check lists, manutenções em aberto e preventivas vencidas) e **gráficos**: gasto e KM por veículo,
 KM e gastos por mês, custo por km, litros por veículo, manutenções por tipo de serviço e por situação,
 preventivas por veículo, check lists por mês e por veículo e itens com mais problemas.
-**Filtros:** veículo, mês e tipo de manutenção (preventiva, corretiva ou um tipo de serviço específico).
+**Filtros:** veículo e mês.
 Visível apenas para perfis com a permissão de valores (administrador, por padrão).
+
+### Solicitação de manutenção (vigilante e supervisor)
+
+No celular, **Solicitar manutenção**: placa do veículo, KM atual, tipo de manutenção desejada (lista de
+*Tipos de manutenção*, ou "Outro") e o motivo. O pedido aparece no topo de **Manutenções** (e no aviso de
+alertas) para quem cuida da frota, que **aprova** (abre a ordem de manutenção já preenchida) ou **recusa**
+com uma resposta. O solicitante acompanha a situação em *Minhas solicitações*. Permissão própria em
+*Perfis de acesso* ("Solicitar manutenção").
 
 ### Tema claro / escuro
 

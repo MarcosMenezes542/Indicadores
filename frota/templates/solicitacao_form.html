@@ -1,0 +1,41 @@
+{% extends 'base.html' %}{% block titulo %}Solicitar manutenção{% endblock %}
+{% block conteudo %}
+<h1>🔧 Solicitar manutenção</h1>
+<form method="post" class="card" id="form-sol">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<div class="campos">
+  <div class="campo"><label>Placa do veículo *</label><select name="veiculo_id" id="veiculo" required><option value="">— selecione a placa —</option>
+    {% for v in veiculos %}<option value="{{ v.id }}" data-km="{{ v.km_atual }}" {{ 'selected' if sol.veiculo_id|string == v.id|string }}>{{ v.placa }} · {{ v.prefixo }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>KM atual *</label><input name="km" id="km" inputmode="numeric" required value="{{ sol.km or '' }}" placeholder="KM do odômetro agora"><div class="mut" id="km-ult"></div></div>
+  <div class="campo"><label>Tipo de manutenção desejada *</label><select name="tipo_servico" id="tipo" required><option value="">— selecione —</option>
+    {% for t in tipos %}<option {{ 'selected' if sol.tipo_servico == t }}>{{ t }}</option>{% endfor %}
+    <option value="Outro" {{ 'selected' if sol.tipo_servico == 'Outro' }}>Outro (descrever)</option></select></div>
+  <div class="campo" id="bloco-outro" {{ '' if sol.tipo_servico == 'Outro' else 'hidden' }}><label>Qual manutenção? *</label><input name="tipo_outro" id="tipo-outro" value="{{ sol.tipo_outro or '' }}" placeholder="Ex.: Troca do retrovisor"></div>
+</div>
+<div class="campo" style="margin-top:10px"><label>Motivo da solicitação *</label>
+  <textarea name="motivo" required minlength="5" rows="4" placeholder="Descreva o que está acontecendo com o veículo. Ex.: barulho no freio dianteiro ao frear, luz do óleo acendendo...">{{ sol.motivo or '' }}</textarea></div>
+{% if pedir_confirma %}<label style="color:var(--er);display:block;margin-bottom:8px"><input type="checkbox" name="confirma_km" value="1"> Confirmo que o KM informado está correto</label>{% endif %}
+<button class="btn grande">Enviar solicitação</button>
+</form>
+
+<h2>Minhas solicitações</h2>
+<div class="tbl"><table>
+<tr><th>Data</th><th>Placa</th><th>Tipo</th><th>Situação</th><th class="esconde-cel">Resposta</th></tr>
+{% for s in minhas %}<tr><td>{{ s.data_hora|dt }}</td><td><b>{{ s.placa }}</b></td><td>{{ s.tipo_servico }}</td>
+<td>{% if s.status == 'Pendente' %}<span class="tag av">Aguardando</span>{% elif s.status == 'Aprovada' %}<span class="tag ok">Aprovada</span>{% else %}<span class="tag er">Recusada</span>{% endif %}</td>
+<td class="esconde-cel">{{ s.resposta or ('Manutenção aberta' if s.status == 'Aprovada' else '') }}</td></tr>
+{% if s.resposta %}<tr class="so-cel"><td colspan="4" class="mut">Resposta: {{ s.resposta }}</td></tr>{% endif %}
+{% else %}<tr><td colspan="5" class="mut">Você ainda não fez solicitações.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const v = document.getElementById('veiculo'), ult = document.getElementById('km-ult');
+  const t = document.getElementById('tipo'), bo = document.getElementById('bloco-outro'), to = document.getElementById('tipo-outro');
+  const upd = () => { const o = v.selectedOptions[0]; ult.textContent = o && o.dataset.km ? 'Último KM registrado: ' + Number(o.dataset.km).toLocaleString('pt-BR') : ''; };
+  const outro = () => { const s = t.value === 'Outro'; bo.hidden = !s; to.required = s; };
+  v.addEventListener('change', upd); t.addEventListener('change', outro); upd(); outro();
+})();
+</script>
+{% endblock %}

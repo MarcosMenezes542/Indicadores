@@ -1,0 +1,10 @@
+{% extends 'base.html' %}{% block titulo %}Solicitações de manutenção{% endblock %}
+{% block conteudo %}
+<div class="acoes"><h1 style="margin:0;flex:1">Solicitações de manutenção</h1><a class="btn sec" href="{{ url_for('manutencoes') }}">Voltar às manutenções</a></div>
+<nav class="abas">
+  {% for k, n in [('Pendente','Pendentes'),('Aprovada','Aprovadas'),('Recusada','Recusadas'),('todas','Todas')] %}
+  <a href="{{ url_for('solicitacoes', status=k) }}" class="{{ 'ativo' if st == k }}">{{ n }}</a>{% endfor %}
+</nav>
+{% if lista %}{% with itens = lista %}{% include '_solicitacoes_tabela.html' %}{% endwith %}
+{% else %}<div class="card mut">Nenhuma solicitação {{ {'Pendente':'pendente','Aprovada':'aprovada','Recusada':'recusada'}.get(st, '') }}.</div>{% endif %}
+{% endblock %}

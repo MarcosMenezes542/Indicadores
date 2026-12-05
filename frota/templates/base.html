@@ -56,13 +56,14 @@ function trocarTema() {
     <div class="sec-tit">Operação</div>
     {% if pode('checklist') %}<a href="{{ url_for('checklist_novo') }}" class="{{ 'ativo' if ep=='checklist_novo' }}">{{ ico('novo') }}<span>Novo check list</span></a>{% endif %}
     {% if pode('abastecer') %}<a href="{{ url_for('abastecimento_novo') }}" class="{{ 'ativo' if ep=='abastecimento_novo' }}">{{ ico('bomba') }}<span>Registrar abastecimento</span></a>{% endif %}
+    {% if pode('solicitar_manutencao') %}<a href="{{ url_for('solicitacao_nova') }}" class="{{ 'ativo' if ep=='solicitacao_nova' }}">{{ ico('chave') }}<span>Solicitar manutenção</span></a>{% endif %}
     <a href="{{ url_for('checklists') }}" class="{{ 'ativo' if ep in ('checklists','checklist_ver') }}">{{ ico('lista') }}<span>{{ 'Check lists' if pode('ver_equipe') else 'Meus check lists' }}</span></a>
     {% endif %}
     {% if pode('veiculos') or pode('manutencoes') or ver_valores %}
     <div class="sec-tit">Frota</div>
     {% if pode('veiculos') %}<a href="{{ url_for('veiculos') }}" class="{{ 'ativo' if ep.startswith('veiculo') }}">{{ ico('carro') }}<span>Veículos</span></a>{% endif %}
     {% if ver_valores %}<a href="{{ url_for('checklists') }}" class="{{ 'ativo' if ep in ('checklists','checklist_ver','checklist_novo') }}">{{ ico('lista') }}<span>Check lists</span></a>{% endif %}
-    {% if pode('manutencoes') %}<a href="{{ url_for('manutencoes') }}" class="{{ 'ativo' if ep.startswith('manutenc') }}">{{ ico('chave') }}<span>Manutenções</span> <span class="badge" id="badge-alertas" style="display:none"></span></a>{% endif %}
+    {% if pode('manutencoes') %}<a href="{{ url_for('manutencoes') }}" class="{{ 'ativo' if ep.startswith('manutenc') or ep in ('solicitacoes','solicitacao_responder') }}">{{ ico('chave') }}<span>Manutenções</span> <span class="badge" id="badge-alertas" style="display:none"></span></a>{% endif %}
     {% if ver_valores %}<a href="{{ url_for('abastecimentos') }}" class="{{ 'ativo' if ep.startswith('abastecimento') }}">{{ ico('bomba') }}<span>Abastecimentos</span></a>{% endif %}
     {% endif %}
     {% if pode('relatorios') or ver_valores %}
@@ -128,6 +129,9 @@ const Alertas = (() => {
     let h = '';
     const item = (cls, a, txt) => `<li class="${cls}"><span><b>${esc(a.prefixo)}</b> (${esc(a.placa)}) — ${esc(a.servico ?? '')}${txt}</span>
       <a class="btn peq" href="/manutencoes/nova?veiculo=${a.veiculo_id}${a.plano_id ? '&plano=' + a.plano_id + '&tipo=Preventiva' : ''}">Registrar</a></li>`;
+    if (d.solicitacoes && d.solicitacoes.length) h += `<div class="grupo">🔔 Solicitações de manutenção (${d.solicitacoes.length})</div><ul>` + d.solicitacoes.map(s =>
+      `<li class="corretiva"><span><b>${esc(s.placa)}</b> (${esc(s.prefixo)}) — ${esc(s.tipo_servico)}<br><small>${esc(s.motivo.slice(0, 120))} · por ${esc(s.usuario || '-')} · KM ${km(s.km)}</small></span>
+       <a class="btn peq" href="/manutencoes">Responder</a></li>`).join('') + '</ul>';
     if (venc.length) h += `<div class="grupo">🔴 Preventivas VENCIDAS (${venc.length})</div><ul>` + venc.map(a => item('vencido', a, `<br><small>${descr(a)}</small>`)).join('') + '</ul>';
     if (d.corretivas.length) h += `<div class="grupo">🟠 Corretivas pendentes (${d.corretivas.length})</div><ul>` + d.corretivas.map(c =>
       `<li class="corretiva"><span><b>${esc(c.prefixo)}</b> (${esc(c.placa)}) — ${esc(c.descricao.split('\n').slice(1).map(l => l.replace(/^- /, '')).join('; ') || c.descricao)}<br><small>${esc(c.status)} desde ${dt(c.data_abertura)}</small></span>
@@ -135,20 +139,20 @@ const Alertas = (() => {
     if (prox.length) h += `<div class="grupo">🟡 Preventivas PRÓXIMAS (${prox.length})</div><ul>` + prox.map(a => item('proximo', a, `<br><small>${descr(a)}</small>`)).join('') + '</ul>';
     document.getElementById('ma-corpo').innerHTML = h;
     document.getElementById('ma-resumo').textContent =
-      `${d.qtd_vencidas} vencida(s) · ${d.qtd_corretivas} corretiva(s) · ${d.qtd_proximas} próxima(s)`;
+      (d.qtd_solicitacoes ? `${d.qtd_solicitacoes} solicitação(ões) · ` : '') + `${d.qtd_vencidas} vencida(s) · ${d.qtd_corretivas} corretiva(s) · ${d.qtd_proximas} próxima(s)`;
   }
   async function verificar(forcar) {
     try {
       const r = await fetch('{{ url_for("api_alertas") }}', {credentials: 'same-origin'});
       if (!r.ok) return;
       const d = await r.json();
-      const total = d.qtd_vencidas + d.qtd_corretivas + d.qtd_proximas;
+      const total = d.qtd_vencidas + d.qtd_corretivas + d.qtd_proximas + (d.qtd_solicitacoes || 0);
       const b = document.getElementById('badge-alertas');
       if (b) { b.style.display = total ? 'inline-block' : 'none'; b.textContent = total; }
       if (!total) return;
       render(d);
       // assinatura: o pop-up reaparece se surgir alerta novo, mesmo após fechar
-      assinatura = JSON.stringify([d.preventivas.map(a => a.plano_id + a.situacao), d.corretivas.map(c => c.id)]);
+      assinatura = JSON.stringify([d.preventivas.map(a => a.plano_id + a.situacao), d.corretivas.map(c => c.id), (d.solicitacoes || []).map(s => s.id)]);
       const adiado = Number(localStorage.getItem('alertas_adiado') || 0);
       const visto = sessionStorage.getItem('alertas_visto');
       if (forcar || ((visto !== assinatura) && Date.now() > adiado)) modal.classList.add('aberto');
